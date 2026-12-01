@@ -12,6 +12,13 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Tracking numbers on purchases.** Add one or more tracking numbers (and optionally the carrier)
+  to a purchase order. When you record a delivery, choose which tracking number it arrived under:
+  that number shows as **Delivered** with the date, and the delivery history shows which parcel it
+  was. Undoing the delivery puts the number back to **Awaiting**.
+
 ## [0.30.0] - 2026-11-26
 
 ### Added

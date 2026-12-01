@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.deps import get_db, require_auth
-from app.models.purchase import MaterialPurchase, Purchase, PurchaseStatus
+from app.models.purchase import MaterialPurchase, Purchase, PurchaseStatus, PurchaseTrackingNumber
 from app.schemas.purchase import (
     PriceReferenceEntry,
     PriceReferenceRequest,
@@ -17,6 +17,8 @@ from app.schemas.purchase import (
     PurchaseRead,
     PurchaseReceiptsCreate,
     PurchaseUpdate,
+    TrackingNumberInput,
+    TrackingNumberUpdate,
 )
 from app.services import purchase_receipts
 from app.services.costing import recompute_materials
@@ -37,6 +39,28 @@ def _clean_supplier_order_number(value: str | None) -> str | None:
     return trimmed or None
 
 
+def _clean_tracking_number(value: str | None) -> str:
+    """Trim, and refuse blank — a tracking number row with no number is meaningless."""
+    trimmed = (value or "").strip()
+    if not trimmed:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="A tracking number cannot be blank")
+    return trimmed
+
+
+def _clean_carrier(value: str | None) -> str | None:
+    if value is None:
+        return None
+    trimmed = value.strip()
+    return trimmed or None
+
+
+def _check_tracking_numbers_distinct(numbers: list[str]) -> None:
+    if len({n.casefold() for n in numbers}) != len(numbers):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="That tracking number is already on this purchase order"
+        )
+
+
 async def _get_purchase_with_lines(session: AsyncSession, purchase_id: int) -> Purchase:
     # populate_existing forces a fresh load of `lines` even if this Purchase is already
     # in the session's identity map with a stale relationship — matters because several
@@ -48,6 +72,7 @@ async def _get_purchase_with_lines(session: AsyncSession, purchase_id: int) -> P
         .options(
             selectinload(Purchase.lines).selectinload(MaterialPurchase.receipts),
             selectinload(Purchase.supplier),
+            selectinload(Purchase.tracking_numbers).selectinload(PurchaseTrackingNumber.receipts),
         )
         .execution_options(populate_existing=True)
     )
@@ -104,6 +129,9 @@ async def create_purchase(payload: PurchaseCreate, session: AsyncSession = Depen
         MaterialPurchase(material_id=l.material_id, qty=l.qty, total_cost=l.total_cost, notes=l.notes)
         for l in payload.lines
     ]
+    cleaned = [(_clean_tracking_number(t.tracking_number), _clean_carrier(t.carrier)) for t in payload.tracking_numbers]
+    _check_tracking_numbers_distinct([n for n, _ in cleaned])
+    purchase.tracking_numbers = [PurchaseTrackingNumber(tracking_number=n, carrier=c) for n, c in cleaned]
     session.add(purchase)
     await session.commit()
     return await _get_purchase_with_lines(session, purchase.id)
@@ -296,6 +324,57 @@ async def delete_purchase(purchase_id: int, session: AsyncSession = Depends(get_
     await session.commit()
 
 
+@router.post(
+    "/{purchase_id}/tracking-numbers", response_model=PurchaseRead, status_code=status.HTTP_201_CREATED
+)
+async def add_tracking_number(
+    purchase_id: int, payload: TrackingNumberInput, session: AsyncSession = Depends(get_db)
+) -> Purchase:
+    purchase = await _get_purchase_with_lines(session, purchase_id)
+    number = _clean_tracking_number(payload.tracking_number)
+    _check_tracking_numbers_distinct([t.tracking_number for t in purchase.tracking_numbers] + [number])
+    purchase.tracking_numbers.append(PurchaseTrackingNumber(tracking_number=number, carrier=_clean_carrier(payload.carrier)))
+    await session.commit()
+    return await _get_purchase_with_lines(session, purchase_id)
+
+
+@router.patch("/{purchase_id}/tracking-numbers/{tracking_id}", response_model=PurchaseRead)
+async def update_tracking_number(
+    purchase_id: int, tracking_id: int, payload: TrackingNumberUpdate, session: AsyncSession = Depends(get_db)
+) -> Purchase:
+    purchase = await _get_purchase_with_lines(session, purchase_id)
+    row = next((t for t in purchase.tracking_numbers if t.id == tracking_id), None)
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tracking number not found")
+    changes = payload.model_dump(exclude_unset=True)
+    if "tracking_number" in changes:
+        number = _clean_tracking_number(changes["tracking_number"])
+        _check_tracking_numbers_distinct([t.tracking_number for t in purchase.tracking_numbers if t is not row] + [number])
+        row.tracking_number = number
+    if "carrier" in changes:
+        row.carrier = _clean_carrier(changes["carrier"])
+    await session.commit()
+    return await _get_purchase_with_lines(session, purchase_id)
+
+
+@router.delete("/{purchase_id}/tracking-numbers/{tracking_id}", response_model=PurchaseRead)
+async def delete_tracking_number(
+    purchase_id: int, tracking_id: int, session: AsyncSession = Depends(get_db)
+) -> Purchase:
+    purchase = await _get_purchase_with_lines(session, purchase_id)
+    row = next((t for t in purchase.tracking_numbers if t.id == tracking_id), None)
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tracking number not found")
+    if row.receipts:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A delivery has been recorded against that tracking number. Undo the delivery first.",
+        )
+    purchase.tracking_numbers.remove(row)
+    await session.commit()
+    return await _get_purchase_with_lines(session, purchase_id)
+
+
 @router.post("/{purchase_id}/receipts", response_model=PurchaseRead)
 async def create_receipts(
     purchase_id: int, payload: PurchaseReceiptsCreate, session: AsyncSession = Depends(get_db)
@@ -307,6 +386,7 @@ async def create_receipts(
         [(l.line_id, l.qty, l.total_cost) for l in payload.lines],
         received_at=payload.received_at,
         notes=payload.notes,
+        tracking_number_id=payload.tracking_number_id,
     )
 
 

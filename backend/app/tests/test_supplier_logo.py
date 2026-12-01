@@ -188,5 +188,5 @@ async def test_purchase_exposes_supplier_logo_stamp(session, favicon):
     purchase = Purchase(supplier_id=row.id, order_date=__import__("datetime").date(2026, 1, 1))
     session.add(purchase)
     await session.commit()
-    await session.refresh(purchase, ["supplier", "lines"])
+    await session.refresh(purchase, ["supplier", "lines", "tracking_numbers"])
     assert PurchaseRead.model_validate(purchase).supplier_logo_updated_at == row.logo_updated_at
