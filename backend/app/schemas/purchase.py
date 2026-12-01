@@ -23,6 +23,14 @@ class TrackingNumberInput(BaseModel):
     carrier: str | None = None
 
 
+class CarrierHintRead(BaseModel):
+    """A suggested carrier for a tracking number. `source` is "history" when it repeats what was
+    chosen for this supplier before, "format" when it is only an estimate from the number."""
+
+    carrier: str | None = None
+    source: str | None = None
+
+
 class TrackingNumberUpdate(BaseModel):
     tracking_number: str | None = None
     carrier: str | None = None

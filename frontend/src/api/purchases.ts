@@ -45,6 +45,13 @@ export interface TrackingNumberInput {
   carrier?: string | null;
 }
 
+/** A suggested carrier for a tracking number: "history" repeats an earlier choice for this
+ * supplier, "format" is only an estimate from the number's shape. Both null when nothing fits. */
+export interface CarrierHint {
+  carrier: string | null;
+  source: "history" | "format" | null;
+}
+
 export interface ReceiptsInput {
   received_at?: string | null;
   notes?: string | null;
@@ -61,6 +68,12 @@ export const purchasesApi = {
   replaceLines: (id: number, lines: PurchaseLineInput[]) => api.put<Purchase>(`/purchases/${id}/lines`, lines),
   remove: (id: number) => api.delete<void>(`/purchases/${id}`),
 
+  carrierHint: (trackingNumber: string, supplierId: number | null) =>
+    api.get<CarrierHint>(
+      `/purchases/carrier-hint?tracking_number=${encodeURIComponent(trackingNumber)}${
+        supplierId != null ? `&supplier_id=${supplierId}` : ""
+      }`,
+    ),
   addTrackingNumber: (id: number, input: TrackingNumberInput) =>
     api.post<Purchase>(`/purchases/${id}/tracking-numbers`, input),
   updateTrackingNumber: (id: number, trackingId: number, input: Partial<TrackingNumberInput>) =>

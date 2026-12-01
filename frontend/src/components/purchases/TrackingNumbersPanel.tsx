@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { purchasesApi } from "../../api/purchases";
+import { purchasesApi, type CarrierHint } from "../../api/purchases";
 import type { Purchase } from "../../api/types";
 import { ErrorBanner } from "../common/ErrorBanner";
 
@@ -11,6 +11,10 @@ import { ErrorBanner } from "../common/ErrorBanner";
  *
  * "Delivered" is not something you set here: a number turns delivered when a delivery is
  * recorded against it (see ReceiveDialog), and goes back to awaiting if that delivery is undone.
+ *
+ * The carrier is pre-filled as you type the number: first what you chose last time for this
+ * supplier and this kind of number, otherwise an estimate from the number's format. It is only
+ * ever a default — typing in the carrier box takes over and stops further guessing.
  */
 
 // Suggestions only — the carrier field is free text, so this list never limits anyone.
@@ -20,13 +24,45 @@ const CARRIER_SUGGESTIONS = ["Royal Mail", "Parcelforce", "DPD", "Evri", "DHL", 
 export function TrackingNumbersPanel({ purchase, onChanged }: { purchase: Purchase; onChanged: () => void }) {
   const [number, setNumber] = useState("");
   const [carrier, setCarrier] = useState("");
+  const [hint, setHint] = useState<CarrierHint | null>(null);
+  // Set once the user types a carrier themselves; a late-arriving guess must never overwrite it.
+  const carrierTouched = useRef(false);
+
+  useEffect(() => {
+    if (carrierTouched.current) return;
+    const typed = number.trim();
+    if (typed.length < 8) {
+      setCarrier("");
+      setHint(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      purchasesApi
+        .carrierHint(typed, purchase.supplier_id)
+        .then((h) => {
+          if (cancelled || carrierTouched.current) return;
+          setCarrier(h.carrier ?? "");
+          setHint(h.carrier ? h : null);
+        })
+        .catch(() => {
+          // A guess is a convenience; failing to get one must never get in the way of saving.
+        });
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [number, purchase.supplier_id]);
 
   const add = useMutation({
     mutationFn: () =>
       purchasesApi.addTrackingNumber(purchase.id, { tracking_number: number, carrier: carrier || null }),
     onSuccess: () => {
+      carrierTouched.current = false;
       setNumber("");
       setCarrier("");
+      setHint(null);
       onChanged();
     },
   });
@@ -99,7 +135,11 @@ export function TrackingNumbersPanel({ purchase, onChanged }: { purchase: Purcha
           className="w-36 rounded border border-slate-300 px-2 py-1 text-sm"
           placeholder="Carrier (optional)"
           value={carrier}
-          onChange={(e) => setCarrier(e.target.value)}
+          onChange={(e) => {
+            carrierTouched.current = true;
+            setHint(null);
+            setCarrier(e.target.value);
+          }}
         />
         <datalist id="tracking-carriers">
           {CARRIER_SUGGESTIONS.map((c) => (
@@ -115,6 +155,13 @@ export function TrackingNumbersPanel({ purchase, onChanged }: { purchase: Purcha
           Add
         </button>
       </div>
+      {hint && (
+        <p className="text-xs text-slate-500">
+          {hint.source === "history"
+            ? `Carrier matches your last similar number from this supplier — change it if it's wrong.`
+            : `Carrier estimated from the number's format — change it if it's wrong.`}
+        </p>
+      )}
       <ErrorBanner error={add.error ?? remove.error} />
     </div>
   );

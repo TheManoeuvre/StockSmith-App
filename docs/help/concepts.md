@@ -92,6 +92,11 @@ delivery** and choose its tracking number; that number then shows as **Delivered
 and the delivery appears under it in **Receiving history**. If you undo the delivery, the number
 goes back to **Awaiting**. A number can't be removed while a delivery is recorded against it.
 
+StockSmith fills in the carrier for you as you type the number. If you've chosen a carrier for the
+same supplier and the same kind of number before, it reuses that; otherwise it estimates from the
+number's format (Royal Mail, DHL, Evri, DPD, FedEx and UPS are recognised). It's only a default —
+change the carrier and StockSmith stops guessing, and remembers your choice for next time.
+
 Give a supplier a **logo** to make its purchases easier to spot. In **Settings › Lists ›
 Suppliers**, enter the supplier's website and StockSmith fetches the site's icon automatically.
 If the icon is missing or poor, upload your own image instead — an uploaded logo always wins, and

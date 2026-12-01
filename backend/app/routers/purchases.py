@@ -9,6 +9,7 @@ from sqlalchemy.orm import selectinload
 from app.deps import get_db, require_auth
 from app.models.purchase import MaterialPurchase, Purchase, PurchaseStatus, PurchaseTrackingNumber
 from app.schemas.purchase import (
+    CarrierHintRead,
     PriceReferenceEntry,
     PriceReferenceRequest,
     PurchaseCreate,
@@ -20,7 +21,7 @@ from app.schemas.purchase import (
     TrackingNumberInput,
     TrackingNumberUpdate,
 )
-from app.services import purchase_receipts
+from app.services import purchase_receipts, tracking_carrier
 from app.services.costing import recompute_materials
 from app.services.csv_io import export_purchases_csv
 from app.services.validation import validate_lines_against_units
@@ -196,6 +197,16 @@ async def price_reference(
         )
         for material_id, (line, purchase) in chosen.items()
     ]
+
+
+@router.get("/carrier-hint", response_model=CarrierHintRead)
+async def carrier_hint(
+    tracking_number: str, supplier_id: int | None = None, session: AsyncSession = Depends(get_db)
+) -> CarrierHintRead:
+    """Suggest a carrier for a tracking number being typed. Declared before /{purchase_id} so
+    the path is not mistaken for an order id."""
+    hint = await tracking_carrier.suggest_carrier(session, tracking_number, supplier_id)
+    return CarrierHintRead(carrier=hint.carrier, source=hint.source) if hint else CarrierHintRead()
 
 
 @router.get("/{purchase_id}", response_model=PurchaseRead)
