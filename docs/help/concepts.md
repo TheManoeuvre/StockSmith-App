@@ -42,6 +42,14 @@ own SKU, price and stock. A variant uses the product's BOM unless you change it 
 **Variants** tab you can override individual lines, so a large size uses more material than a
 small one.
 
+**Adding an option later** — say a new colour on a product that already has colours and sizes: open
+**Variant attributes** on the **Variants** tab, type the new value (for example `Pink`) in that
+attribute's **Add values** box, and click **Generate variants**. StockSmith creates only the
+combinations that don't exist yet (Pink in every size); existing variants, stock and overrides are
+left alone. Recipe rules you set there apply only to the new variants, so if a new variant should
+use the same recipe as an existing value (a large size using more material), set that value's rule
+again.
+
 ## Builds
 
 When you make products, **record a build** on the product's **Stock** tab. A build:

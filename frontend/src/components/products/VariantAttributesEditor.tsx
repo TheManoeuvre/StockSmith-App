@@ -12,6 +12,7 @@ import type {
   PlatformConflictResolution,
   Product,
   SharedMaterialResolution,
+  Variant,
   VariantAttributeSpec,
 } from "../../api/types";
 import { ErrorBanner } from "../common/ErrorBanner";
@@ -60,6 +61,17 @@ function splitValues(valuesText: string): string[] {
     .split(",")
     .map((v) => v.trim())
     .filter(Boolean);
+}
+
+/** Distinct values in first-seen order, ignoring case so "pink" doesn't sit beside "Pink". */
+function uniqueValues(values: string[]): string[] {
+  const seen = new Set<string>();
+  return values.filter((v) => {
+    const key = v.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 export function VariantAttributesEditor({ product }: { product: Product }) {
@@ -112,6 +124,30 @@ export function VariantAttributesEditor({ product }: { product: Product }) {
     else setExpandedOverride(true);
   };
 
+  // The values each attribute already has, read off the variants (there is no attribute
+  // table — see services/variants._ATTRIBUTE_SLOTS). A row is matched to its slot by name,
+  // not position, because rows can be removed or reordered while editing.
+  const existingByName = useMemo(() => {
+    const slots = [
+      { name: product.variant_attribute1_name, pick: (v: Variant) => v.attribute1_value },
+      { name: product.variant_attribute2_name, pick: (v: Variant) => v.attribute2_value },
+      { name: product.variant_attribute3_name, pick: (v: Variant) => v.attribute3_value },
+    ];
+    const byName = new Map<string, string[]>();
+    for (const slot of slots) {
+      if (!slot.name) continue;
+      const found = (variants ?? []).map(slot.pick).filter((v): v is string => !!v);
+      byName.set(slot.name.trim().toLowerCase(), uniqueValues(found));
+    }
+    return byName;
+  }, [variants, product.variant_attribute1_name, product.variant_attribute2_name, product.variant_attribute3_name]);
+
+  const existingFor = (row: AttributeRow): string[] => existingByName.get(row.name.trim().toLowerCase()) ?? [];
+  // What the server is sent: the values the attribute already has plus whatever is typed.
+  // Generation builds the full cartesian product and skips combinations that exist, so
+  // sending the existing values is what lets a single new one add only its new variants.
+  const allValuesFor = (row: AttributeRow): string[] => uniqueValues([...existingFor(row), ...splitValues(row.valuesText)]);
+
   const hasAttributes = !!(
     product.variant_attribute1_name ||
     product.variant_attribute2_name ||
@@ -126,7 +162,7 @@ export function VariantAttributesEditor({ product }: { product: Product }) {
         .filter((r) => r.name.trim())
         .map((r) => ({
           name: r.name.trim(),
-          values: splitValues(r.valuesText),
+          values: allValuesFor(r),
           material_rules: r.materialRules
             .filter((mr) => Object.keys(mr.valueToMaterialId).length > 0)
             .map(
@@ -156,8 +192,12 @@ export function VariantAttributesEditor({ product }: { product: Product }) {
   const platformConflict = platformConflictDetail(generateMutation.error);
   const askedWith = generateMutation.variables ?? ASK_BOTH;
 
-  // "Generate" is an action, not a save: it needs at least one named attribute with values.
-  const canGenerate = rows.some((r) => r.name.trim() && splitValues(r.valuesText).length > 0);
+  // "Generate" is an action, not a save: it needs something new to add (typed values), and
+  // every named attribute needs values — existing ones count, so adding a Colour doesn't
+  // mean retyping the Sizes.
+  const namedRows = rows.filter((r) => r.name.trim());
+  const canGenerate =
+    namedRows.some((r) => splitValues(r.valuesText).length > 0) && namedRows.every((r) => allValuesFor(r).length > 0);
 
   const updateRow = (index: number, patch: Partial<AttributeRow>) => {
     setRows((prev) => prev.map((r, i) => (i === index ? { ...r, ...patch } : r)));
@@ -189,7 +229,10 @@ export function VariantAttributesEditor({ product }: { product: Product }) {
       {isExpanded && (
         <>
       {rows.map((row, i) => {
-        const values = splitValues(row.valuesText);
+        const existing = existingFor(row);
+        // Rule panels list existing values too, so a rule (Large uses 2x) can be restated for
+        // the new variants — rules only ever apply to variants created in this call.
+        const values = allValuesFor(row);
         return (
           <div key={i} className="flex flex-col gap-2 border-b border-slate-100 pb-3 last:border-0">
             <div className="flex flex-wrap items-end gap-2">
@@ -204,11 +247,12 @@ export function VariantAttributesEditor({ product }: { product: Product }) {
               </label>
               <label className="flex flex-col gap-1 flex-1">
                 <span className="text-sm">
-                  Values (comma-separated){row.materialRules.length > 0 && ": derived from checked materials below"}
+                  {existing.length > 0 ? "Add values (comma-separated)" : "Values (comma-separated)"}
+                  {row.materialRules.length > 0 && ": derived from checked materials below"}
                 </span>
                 <input
                   className="w-full rounded border border-slate-300 px-2 py-1 disabled:bg-slate-50 disabled:text-slate-500"
-                  placeholder="Small, Medium, Large"
+                  placeholder={existing.length > 0 ? "New values to add" : "Small, Medium, Large"}
                   value={row.valuesText}
                   disabled={row.materialRules.length > 0}
                   onChange={(e) => updateRow(i, { valuesText: e.target.value })}
@@ -220,9 +264,22 @@ export function VariantAttributesEditor({ product }: { product: Product }) {
               </button>
             </div>
 
+            {existing.length > 0 && (
+              <p className="text-xs text-slate-500">
+                Already has: {existing.join(", ")}. Values you add create variants only for the new combinations —
+                existing variants aren't changed.
+              </p>
+            )}
+
             {row.name.trim() && bom && bom.length > 0 && materials && categories && (
               <div className="flex flex-col gap-2 rounded border border-slate-200 bg-slate-50 p-2">
                 <p className="text-xs font-medium text-slate-600">BOM rules for "{row.name.trim()}"</p>
+                {existing.length > 0 && (
+                  <p className="text-xs text-slate-500">
+                    Rules apply only to the variants created now. If a new variant should match an existing value's
+                    recipe (say Large uses more), set that value here too.
+                  </p>
+                )}
                 {bom.map((line) => {
                   const baseMaterial = materials.find((m) => m.id === line.material_id);
                   if (!baseMaterial) return null;
