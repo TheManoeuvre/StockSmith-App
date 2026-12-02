@@ -34,6 +34,7 @@ function purchase(over: Record<string, unknown> = {}) {
     delivery_cost: null,
     created_at: "2026-08-21",
     updated_at: "2026-08-21",
+    tracking_numbers: [],
     lines: [
       {
         id: 1,

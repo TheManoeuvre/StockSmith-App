@@ -18,6 +18,35 @@ class PurchaseLineInput(BaseModel):
     notes: str | None = None
 
 
+class TrackingNumberInput(BaseModel):
+    tracking_number: str
+    carrier: str | None = None
+
+
+class CarrierHintRead(BaseModel):
+    """A suggested carrier for a tracking number. `source` is "history" when it repeats what was
+    chosen for this supplier before, "format" when it is only an estimate from the number."""
+
+    carrier: str | None = None
+    source: str | None = None
+
+
+class TrackingNumberUpdate(BaseModel):
+    tracking_number: str | None = None
+    carrier: str | None = None
+
+
+class TrackingNumberRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    purchase_id: int
+    tracking_number: str
+    carrier: str | None = None
+    # NULL while the parcel is still awaited; otherwise when its latest delivery arrived.
+    delivered_at: datetime | None = None
+
+
 class PurchaseCreate(BaseModel):
     supplier_id: int | None = None
     supplier_order_number: str | None = None
@@ -25,6 +54,7 @@ class PurchaseCreate(BaseModel):
     expected_arrival_date: date | None = None
     notes: str | None = None
     delivery_cost: Decimal | None = None
+    tracking_numbers: list[TrackingNumberInput] = []
     lines: list[PurchaseLineInput]
 
 
@@ -72,6 +102,7 @@ class PurchaseReceiptRead(BaseModel):
     received_at: datetime
     notes: str | None = None
     batch_id: str | None = None
+    tracking_number_id: int | None = None
 
 
 class PurchaseReceiptLineInput(BaseModel):
@@ -85,6 +116,8 @@ class PurchaseReceiptsCreate(BaseModel):
 
     received_at: datetime | None = None
     notes: str | None = None
+    # The parcel this delivery arrived as, if tracked. Must belong to this order.
+    tracking_number_id: int | None = None
     lines: list[PurchaseReceiptLineInput]
 
 
@@ -156,4 +189,5 @@ class PurchaseRead(BaseModel):
     delivery_cost: Decimal | None = None
     created_at: datetime
     updated_at: datetime
+    tracking_numbers: list[TrackingNumberRead] = []
     lines: list[PurchaseLineRead] = []

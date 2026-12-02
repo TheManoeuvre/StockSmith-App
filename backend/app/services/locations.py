@@ -9,11 +9,12 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.location import Location, PlacementEvent, StockPlacement
+from app.models.product import Product
 
 MAX_RANGE_LOCATIONS = 500
 MAX_NAME_LENGTH = 100
@@ -351,6 +352,34 @@ async def _has_stock(session: AsyncSession, location_id: int) -> bool:
     ) is not None
 
 
+async def default_for_names(session: AsyncSession, location_id: int) -> list[str]:
+    """Active products that keep their variants here by default."""
+    return list(
+        (
+            await session.scalars(
+                select(Product.name)
+                .where(Product.default_location_id == location_id, Product.is_active.is_(True))
+                .order_by(Product.name)
+            )
+        ).all()
+    )
+
+
+def default_for_phrase(names: list[str]) -> str:
+    more = f" and {len(names) - 1} more" if len(names) > 1 else ""
+    return f"it’s the default location for {names[0]}{more}"
+
+
+async def _refuse_if_default(session: AsyncSession, location_id: int, action: str) -> None:
+    names = await default_for_names(session, location_id)
+    if names:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"You can’t {action} this location: {default_for_phrase(names)}. "
+            "Choose another on the product’s Locations tab first.",
+        )
+
+
 async def set_archived(session: AsyncSession, location_id: int, archived: bool) -> Location:
     location = await get_location(session, location_id)
     if archived:
@@ -360,6 +389,7 @@ async def set_archived(session: AsyncSession, location_id: int, archived: bool) 
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST, detail="Move the stock out of this location before archiving it."
             )
+        await _refuse_if_default(session, location_id, "archive")
         nodes = await load_nodes(session)
         live_below = [i for i in descendant_ids(nodes, location_id) if not nodes[i].archived]
         if live_below:
@@ -372,6 +402,10 @@ async def set_archived(session: AsyncSession, location_id: int, archived: bool) 
             await session.scalars(select(StockPlacement).where(StockPlacement.location_id == location_id))
         ).all():
             await session.delete(row)
+        # Only inactive products can still point here; don't leave them aimed at an archived place.
+        await session.execute(
+            update(Product).where(Product.default_location_id == location_id).values(default_location_id=None)
+        )
         location.archived_at = datetime.now(timezone.utc)
     else:
         if location.parent_id is not None:
@@ -390,6 +424,7 @@ async def delete_location(session: AsyncSession, location_id: int) -> None:
     """Only a location that was never used can be deleted; anything else is archived, so old
     labels and history keep meaning something."""
     location = await get_location(session, location_id)
+    await _refuse_if_default(session, location_id, "delete")
     in_use = (
         await session.scalar(select(Location.id).where(Location.parent_id == location_id).limit(1))
     ) is not None or (

@@ -15,6 +15,7 @@ import { AttributeValuesPanel } from "../../components/products/AttributeValuesP
 import { BulkBomAmendModal } from "../../components/products/BulkBomAmendModal";
 import { AssetUploader } from "../../components/products/AssetUploader";
 import { StockSection } from "../../components/products/StockSection";
+import { ProductLocationsSection } from "../../components/locations/ProductLocationsSection";
 import { PricingSection } from "../../components/products/PricingSection";
 import { ProductPlatformSettingsPanel } from "../../components/products/ProductPlatformSettingsPanel";
 import { PlatformSyncSection } from "../../components/products/PlatformSyncSection";
@@ -76,6 +77,7 @@ const TAB_IDS = [
   "variants",
   "stores",
   "stock",
+  "locations",
   "assets",
 ] as const;
 type TabId = (typeof TAB_IDS)[number];
@@ -410,7 +412,7 @@ function ProductDetail() {
   // bundles. Fall back to the default, the same way an unrecognised tab value does.
   const requested = requestedTab ?? "details";
   const activeTab =
-    product.is_bundle && (requested === "stock" || requested === "variants")
+    product.is_bundle && (requested === "stock" || requested === "locations" || requested === "variants")
       ? "details"
       : requested;
 
@@ -425,7 +427,12 @@ function ProductDetail() {
     { id: "pricing", label: "Pricing" },
     ...(!product.is_bundle ? [{ id: "variants", label: "Variants" }] : []),
     { id: "stores", label: "Stores" },
-    ...(!product.is_bundle ? [{ id: "stock", label: "Stock" }] : []),
+    ...(!product.is_bundle
+      ? [
+          { id: "stock", label: "Stock" },
+          { id: "locations", label: "Locations" },
+        ]
+      : []),
     { id: "assets", label: "Assets" },
   ];
 
@@ -875,6 +882,8 @@ function ProductDetail() {
           </section>
         )}
 
+        {activeTab === "locations" && !product.is_bundle && <LocationsTab productId={id} productName={product.name} />}
+
         {activeTab === "assets" && (
           <section>
             <AssetUploader productId={id} />
@@ -882,6 +891,23 @@ function ProductDetail() {
         )}
       </div>
     </DetailPanel>
+  );
+}
+
+function LocationsTab({ productId, productName }: { productId: number; productName: string }) {
+  const { data: variants } = useQuery({
+    queryKey: ["products", productId, "variants"],
+    queryFn: () => productsApi.listVariants(productId),
+  });
+  if (!variants) return null;
+  return (
+    <section>
+      <ProductLocationsSection
+        productId={productId}
+        productName={productName}
+        hasVariants={variants.some((v) => v.is_active)}
+      />
+    </section>
   );
 }
 

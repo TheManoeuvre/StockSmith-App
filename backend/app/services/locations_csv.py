@@ -143,6 +143,9 @@ async def _set_archived(session: AsyncSession, leaf: Location, archive: bool) ->
             )
         ) is not None:
             raise ValueError("it still holds stock, so it can't be archived")
+        names = await locs.default_for_names(session, leaf.id)
+        if names:
+            raise ValueError(f"{locs.default_for_phrase(names)}, so it can't be archived")
         nodes = await locs.load_nodes(session)
         if [i for i in locs.descendant_ids(nodes, leaf.id) if not nodes[i].archived]:
             raise ValueError("it has locations inside it that aren't archived")

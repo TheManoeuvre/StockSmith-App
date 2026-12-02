@@ -39,7 +39,7 @@ export function ReceiveDialog({
   materials: Material[];
   busy: boolean;
   error: unknown;
-  onSubmit: (receivedAt: string, lines: ReceiptLineInput[]) => void;
+  onSubmit: (receivedAt: string, lines: ReceiptLineInput[], trackingNumberId: number | null) => void;
   onClose: () => void;
 }) {
   const open = useMemo(
@@ -47,6 +47,10 @@ export function ReceiveDialog({
     [purchase.lines],
   );
   const [receivedAt, setReceivedAt] = useState(todayLocalISO());
+  // Preselect the parcel only when there is no ambiguity: exactly one number still awaited.
+  // With several, guessing wrong would mark the wrong parcel delivered, so the user picks.
+  const awaiting = purchase.tracking_numbers.filter((t) => t.delivered_at === null);
+  const [trackingId, setTrackingId] = useState<string>(awaiting.length === 1 ? String(awaiting[0].id) : "");
   const unitFor = (line: PurchaseLine) => materials.find((m) => m.id === line.material_id)?.unit;
   const [qtys, setQtys] = useState<Record<number, string>>(() =>
     Object.fromEntries(open.map((l) => [l.id, roundQty(l.outstanding_qty, unitFor(l))])),
@@ -72,6 +76,7 @@ export function ReceiveDialog({
         qty: qtys[l.id],
         ...(costs[l.id] ? { total_cost: costs[l.id] } : {}),
       })),
+      trackingId ? Number(trackingId) : null,
     );
   };
 
@@ -106,6 +111,25 @@ export function ReceiveDialog({
               onChange={(e) => setReceivedAt(e.target.value)}
             />
           </label>
+          {purchase.tracking_numbers.length > 0 && (
+            <label className="flex flex-col gap-1">
+              <span className="text-sm">Tracking number</span>
+              <select
+                className="rounded border border-slate-300 px-2 py-1"
+                value={trackingId}
+                onChange={(e) => setTrackingId(e.target.value)}
+              >
+                <option value="">Not tracked / not sure</option>
+                {purchase.tracking_numbers.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.tracking_number}
+                    {t.carrier ? ` (${t.carrier})` : ""}
+                    {t.delivered_at ? " – already delivered" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <button onClick={receiveAll} className="rounded border border-slate-300 px-3 py-1.5 text-sm">
             Receive everything outstanding
           </button>

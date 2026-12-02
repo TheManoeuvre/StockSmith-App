@@ -85,6 +85,7 @@ class ProductRead(ProductBase):
     variant_attribute3_name: str | None = None
     pricing_mode: PricingMode = PricingMode.product
     pricing_variable_attribute: int | None = None
+    default_location_id: int | None = None
     created_at: datetime
     updated_at: datetime
     # From the BOM's own materials only, vs. counting each material's active fallbacks —

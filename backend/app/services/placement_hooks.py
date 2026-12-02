@@ -104,7 +104,8 @@ def apply_stock_delta(session: Session, item: ItemRef, delta: Decimal, reason: s
     - Several: a decrease is taken from the preferred place if one was named, then the primary,
       then the fullest others, never below zero. An increase is left Unassigned for the user to
       put away, because there is no way to know which place a delivery is going to.
-    - None: left alone.
+    - None: left alone, except that stock arriving for a variant of a product with a default
+      location is placed there.
 
     Takes the plain (sync) Session so it can run inside a flush; async callers reach it through
     ``await session.run_sync(...)``. Never commits.
@@ -113,6 +114,8 @@ def apply_stock_delta(session: Session, item: ItemRef, delta: Decimal, reason: s
         return
     placements = session.execute(select(StockPlacement).where(*item.owner_filters())).scalars().all()
     if not placements:
+        if delta > 0 and item.variant_id is not None:
+            _add_at_default(session, item, delta, reason)
         return
     if delta < 0:
         # Clamp: stock that was never placed (Unassigned) is the rest of the decrease.
@@ -137,6 +140,22 @@ def apply_stock_delta(session: Session, item: ItemRef, delta: Decimal, reason: s
                 reason=reason,
             )
         )
+
+
+def _add_at_default(session: Session, item: ItemRef, delta: Decimal, reason: str | None) -> None:
+    """A variant with no place of its own is kept wherever its product's default says. The
+    placement is made when stock arrives, so an empty variant never fills a location with zeroes."""
+    default = session.execute(
+        select(Product.default_location_id).where(Product.id == item.product_id)
+    ).scalar_one_or_none()
+    if default is None:
+        return
+    session.add(StockPlacement(location_id=default, qty=delta, is_primary=True, **item.event_fields()))
+    session.add(
+        PlacementEvent(
+            **item.event_fields(), to_location_id=default, qty=delta, kind=PlacementEventKind.auto_add, reason=reason
+        )
+    )
 
 
 def _reason(delta: Decimal) -> str:
