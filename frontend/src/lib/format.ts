@@ -109,6 +109,18 @@ export function normalizeQtyForUnit(value: string, unit: MaterialUnit | null | u
   return places === 0 ? Math.round(n).toString() : n.toFixed(places);
 }
 
+// A stored quantity (Numeric(14,4), so "1000.0000") as it should sit in an input: to the unit's
+// own places when it has a limit, otherwise trimmed of trailing zeros. Blank stays blank.
+export function qtyInputValue(
+  value: string | number | null | undefined,
+  unit: MaterialUnit | null | undefined,
+): string {
+  if (value == null || String(value).trim() === "") return "";
+  const n = Number(value);
+  if (!Number.isFinite(n)) return String(value);
+  return displayQtyForUnit(n, unit);
+}
+
 // A reorder_threshold of 0 means "don't track reordering for this material" — never
 // flag it as low, no matter how little (or none) is on hand.
 export function isLowStock(currentQty: string, reorderThreshold: string): boolean {
