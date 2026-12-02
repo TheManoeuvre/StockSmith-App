@@ -257,6 +257,37 @@ async def test_insufficient_history_falls_back_to_reorder_threshold(session):
     assert forecasts[0].weeks_of_supply is None
 
 
+async def _order_for(session, material, qty: str, arrives_in_days: int) -> None:
+    purchase = Purchase(status=PurchaseStatus.ordered, expected_arrival_date=date.today() + timedelta(days=arrives_in_days))
+    purchase.lines = [MaterialPurchase(material_id=material.id, qty=Decimal(qty), total_cost=Decimal(0))]
+    session.add(purchase)
+    await session.commit()
+
+
+async def test_reorder_floor_is_quiet_when_enough_is_arriving_soon(session):
+    """Below the manual floor but a PO due within the lead-time window lifts it back over:
+    nothing to alert on."""
+    await _settings(session)
+    material = await _material(session, current_qty=Decimal(1), reorder_threshold=Decimal(5))
+    await _order_for(session, material, "10", arrives_in_days=3)
+    assert material.id not in {f.material_id for f in await compute_material_forecasts(session)}
+
+
+async def test_reorder_floor_still_fires_when_the_order_is_too_far_off(session):
+    """A PO landing months away doesn't stop the shelf running bare in the meantime."""
+    await _settings(session)
+    material = await _material(session, current_qty=Decimal(1), reorder_threshold=Decimal(5))
+    await _order_for(session, material, "10", arrives_in_days=120)
+    assert material.id in {f.material_id for f in await compute_material_forecasts(session)}
+
+
+async def test_reorder_floor_counts_overdue_orders_as_arriving_now(session):
+    await _settings(session)
+    material = await _material(session, current_qty=Decimal(1), reorder_threshold=Decimal(5))
+    await _order_for(session, material, "10", arrives_in_days=-4)
+    assert material.id not in {f.material_id for f in await compute_material_forecasts(session)}
+
+
 async def test_material_above_threshold_with_no_history_is_not_surfaced(session):
     await _settings(session)
     await _material(session, current_qty=Decimal(10), reorder_threshold=Decimal(5))

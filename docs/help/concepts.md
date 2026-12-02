@@ -111,6 +111,12 @@ From recent orders, StockSmith works out how fast each material is being used an
 weeks your stock will last. The Materials page and Dashboard warn you when a material is running
 low. The thresholds are in **Settings › Forecasting**.
 
+Stock on order is taken into account, using the purchase's expected arrival date (or an estimate
+from the supplier's lead time). This applies to a material's own **reorder threshold** too: if
+what's on the shelf plus what's due within the lead time and warning window is above the
+threshold, you won't be warned. An order that's due much later doesn't silence the warning, and
+one that's overdue counts as arriving now.
+
 ## Locations
 
 A **location** is a place you keep stock: a shelf, a box, a room. Locations nest, so a box can sit on
