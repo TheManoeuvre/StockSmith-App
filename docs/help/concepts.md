@@ -85,6 +85,18 @@ A **purchase** is an order you've placed with a supplier. Record it when you ord
 each line as received when it arrives. Receiving adds the material to stock and updates its
 average cost from what you actually paid.
 
+**Tracking numbers.** When the supplier sends you a tracking number, open the purchase and add it
+under **Tracking numbers** (the carrier is optional — type one or pick a suggestion). An order can
+have several, for a supplier that splits it across parcels. When a parcel arrives, click **Record a
+delivery** and choose its tracking number; that number then shows as **Delivered** with the date,
+and the delivery appears under it in **Receiving history**. If you undo the delivery, the number
+goes back to **Awaiting**. A number can't be removed while a delivery is recorded against it.
+
+StockSmith fills in the carrier for you as you type the number. If you've chosen a carrier for the
+same supplier and the same kind of number before, it reuses that; otherwise it estimates from the
+number's format (Royal Mail, DHL, Evri, DPD, FedEx and UPS are recognised). It's only a default —
+change the carrier and StockSmith stops guessing, and remembers your choice for next time.
+
 Give a supplier a **logo** to make its purchases easier to spot. In **Settings › Lists ›
 Suppliers**, enter the supplier's website and StockSmith fetches the site's icon automatically.
 If the icon is missing or poor, upload your own image instead — an uploaded logo always wins, and

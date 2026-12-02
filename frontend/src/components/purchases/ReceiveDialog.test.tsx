@@ -22,6 +22,7 @@ function purchase(overrides: Partial<Purchase> = {}): Purchase {
     notes: null,
     created_at: "2026-01-01T00:00:00Z",
     updated_at: "2026-01-01T00:00:00Z",
+    tracking_numbers: [],
     lines: [
       {
         id: 11,
@@ -167,4 +168,40 @@ it("only offers lines that still have something outstanding", () => {
 
   expect(screen.queryByLabelText("Receiving now for PLA Black")).not.toBeInTheDocument();
   expect(screen.getByLabelText("Receiving now for Mail Bag")).toBeInTheDocument();
+});
+
+const TRACKING = (id: number, n: string, deliveredAt: string | null = null) => ({
+  id,
+  purchase_id: 7,
+  tracking_number: n,
+  carrier: null,
+  delivered_at: deliveredAt,
+});
+
+it("shows no tracking picker when the order has no tracking numbers", () => {
+  renderDialog();
+  expect(screen.queryByLabelText("Tracking number")).not.toBeInTheDocument();
+});
+
+it("preselects the only awaited tracking number and sends it with the delivery", async () => {
+  const { onSubmit } = renderDialog({ tracking_numbers: [TRACKING(1, "AB123")] });
+  expect(screen.getByLabelText("Tracking number")).toHaveValue("1");
+  await userEvent.click(screen.getByRole("button", { name: /^Record/ }));
+  expect(onSubmit.mock.calls[0][2]).toBe(1);
+});
+
+it("makes the user choose when several parcels are still awaited", async () => {
+  const { onSubmit } = renderDialog({ tracking_numbers: [TRACKING(1, "AB123"), TRACKING(2, "CD456")] });
+  const picker = screen.getByLabelText("Tracking number");
+  expect(picker).toHaveValue("");
+  await userEvent.selectOptions(picker, "2");
+  await userEvent.click(screen.getByRole("button", { name: /^Record/ }));
+  expect(onSubmit.mock.calls[0][2]).toBe(2);
+});
+
+it("lets a delivery go untracked", async () => {
+  const { onSubmit } = renderDialog({ tracking_numbers: [TRACKING(1, "AB123")] });
+  await userEvent.selectOptions(screen.getByLabelText("Tracking number"), "");
+  await userEvent.click(screen.getByRole("button", { name: /^Record/ }));
+  expect(onSubmit.mock.calls[0][2]).toBeNull();
 });

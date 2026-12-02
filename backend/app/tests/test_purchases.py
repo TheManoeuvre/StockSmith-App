@@ -20,13 +20,18 @@ from app.models.material_category import MaterialCategory
 from app.models.product import Product, ProductMaterial
 from app.models.purchase import MaterialPurchase, Purchase, PurchaseStatus
 from app.routers.purchases import (
+    add_tracking_number,
     create_purchase,
+    delete_tracking_number,
+    update_tracking_number,
     delete_purchase,
     receive_purchase,
     replace_purchase_lines,
     update_purchase,
 )
 from app.schemas.purchase import (
+    TrackingNumberInput,
+    TrackingNumberUpdate,
     PurchaseCreate,
     PurchaseLineInput,
     PurchaseRead,
@@ -689,3 +694,89 @@ async def test_delivery_cost_defaults_to_null(session):
         session,
     )
     assert PurchaseRead.model_validate(created).delivery_cost is None
+
+
+async def _purchase_with_one_line(session, tracking=(), material_name="Filament"):
+    material = await _material(session, name=material_name)
+    return await create_purchase(
+        PurchaseCreate(
+            tracking_numbers=[TrackingNumberInput(tracking_number=n) for n in tracking],
+            lines=[PurchaseLineInput(material_id=material.id, qty=Decimal(10), total_cost=Decimal(100))],
+        ),
+        session,
+    )
+
+
+async def test_tracking_numbers_attach_edit_and_remove(session):
+    created = await _purchase_with_one_line(session)
+    assert PurchaseRead.model_validate(created).tracking_numbers == []
+
+    added = await add_tracking_number(
+        created.id, TrackingNumberInput(tracking_number="  AB123  ", carrier=" Royal Mail "), session
+    )
+    added = await add_tracking_number(created.id, TrackingNumberInput(tracking_number="CD456", carrier="  "), session)
+    body = PurchaseRead.model_validate(added)
+    assert [(t.tracking_number, t.carrier, t.delivered_at) for t in body.tracking_numbers] == [
+        ("AB123", "Royal Mail", None),
+        ("CD456", None, None),
+    ]
+
+    first = body.tracking_numbers[0].id
+    edited = await update_tracking_number(
+        created.id, first, TrackingNumberUpdate(tracking_number="AB999", carrier=None), session
+    )
+    assert PurchaseRead.model_validate(edited).tracking_numbers[0].carrier is None
+    assert PurchaseRead.model_validate(edited).tracking_numbers[0].tracking_number == "AB999"
+
+    removed = await delete_tracking_number(created.id, first, session)
+    assert [t.tracking_number for t in PurchaseRead.model_validate(removed).tracking_numbers] == ["CD456"]
+
+
+async def test_tracking_numbers_can_be_supplied_on_create_and_must_be_distinct(session):
+    created = await _purchase_with_one_line(session, tracking=["T1", "T2"])
+    assert len(PurchaseRead.model_validate(created).tracking_numbers) == 2
+
+    with pytest.raises(HTTPException) as dup:
+        await add_tracking_number(created.id, TrackingNumberInput(tracking_number=" t1 "), session)
+    assert dup.value.status_code == 409
+    with pytest.raises(HTTPException) as blank:
+        await add_tracking_number(created.id, TrackingNumberInput(tracking_number="   "), session)
+    assert blank.value.status_code == 400
+
+
+async def test_a_delivery_is_tied_to_a_tracking_number_and_undoing_frees_it(session):
+    created = await _purchase_with_one_line(session, tracking=["T1", "T2"])
+    line_id = created.lines[0].id
+    t1, t2 = (t.id for t in created.tracking_numbers)
+
+    received = await purchase_receipts.record_receipts(
+        session, created.id, [(line_id, Decimal(4), None)], received_at=JAN2, tracking_number_id=t1
+    )
+    body = PurchaseRead.model_validate(received)
+    by_id = {t.id: t for t in body.tracking_numbers}
+    assert ensure_utc(by_id[t1].delivered_at) == JAN2
+    assert by_id[t2].delivered_at is None
+    assert body.lines[0].receipts[0].tracking_number_id == t1
+
+    # A delivered number cannot be removed out from under its stock history.
+    with pytest.raises(HTTPException) as refused:
+        await delete_tracking_number(created.id, t1, session)
+    assert refused.value.status_code == 409
+
+    batch_id = body.lines[0].receipts[0].batch_id
+    ids = await purchase_receipts.receipt_ids_for_batch(session, created.id, batch_id)
+    reverted = await purchase_receipts.delete_receipts(session, created.id, ids)
+    assert all(t.delivered_at is None for t in PurchaseRead.model_validate(reverted).tracking_numbers)
+
+
+async def test_a_delivery_cannot_use_another_orders_tracking_number(session):
+    mine = await _purchase_with_one_line(session)
+    theirs = await _purchase_with_one_line(session, tracking=["OTHER"], material_name="Resin")
+    with pytest.raises(HTTPException) as bad:
+        await purchase_receipts.record_receipts(
+            session,
+            mine.id,
+            [(mine.lines[0].id, Decimal(1), None)],
+            tracking_number_id=theirs.tracking_numbers[0].id,
+        )
+    assert bad.value.status_code == 400

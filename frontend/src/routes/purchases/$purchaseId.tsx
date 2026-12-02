@@ -13,6 +13,7 @@ import { PurchaseLineEditor } from "../../components/purchases/PurchaseLineEdito
 import { PurchaseStatusPill } from "../../components/purchases/PurchaseStatusPill";
 import { ReceiptHistoryPanel } from "../../components/purchases/ReceiptHistoryPanel";
 import { ReceiveDialog } from "../../components/purchases/ReceiveDialog";
+import { TrackingNumbersPanel } from "../../components/purchases/TrackingNumbersPanel";
 import { PutAwayModal, type PutAwayItem } from "../../components/locations/PutAwayModal";
 import { putAwayItemsFor } from "../../lib/putAway";
 import { DetailPanel } from "../../components/common/DetailPanel";
@@ -241,13 +242,16 @@ function PurchaseDetail() {
     mutationFn: ({
       receivedAt,
       lines: receiptLines,
+      trackingNumberId,
     }: {
       receivedAt: string;
       lines: ReceiptLineInput[];
+      trackingNumberId: number | null;
     }) =>
       purchasesApi.createReceipts(id, {
         received_at: receivedAt,
         lines: receiptLines,
+        tracking_number_id: trackingNumberId,
       }),
     onSuccess: (_data, variables) => {
       setReceiving(false);
@@ -479,6 +483,8 @@ function PurchaseDetail() {
           </FieldRow>
         </form>
 
+        <TrackingNumbersPanel purchase={purchase} onChanged={invalidate} />
+
         <Tabs tabs={TABS} active={activeTab} onChange={setActiveTab} />
 
         {activeTab === "lines" && (
@@ -577,8 +583,8 @@ function PurchaseDetail() {
             materials={materials ?? []}
             busy={receiptsMutation.isPending}
             error={receiptsMutation.error}
-            onSubmit={(receivedAt, receiptLines) =>
-              receiptsMutation.mutate({ receivedAt, lines: receiptLines })
+            onSubmit={(receivedAt, receiptLines, trackingNumberId) =>
+              receiptsMutation.mutate({ receivedAt, lines: receiptLines, trackingNumberId })
             }
             onClose={() => setReceiving(false)}
           />

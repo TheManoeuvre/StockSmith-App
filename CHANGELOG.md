@@ -12,6 +12,17 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Tracking numbers on purchases.** Add one or more tracking numbers (and optionally the carrier)
+  to a purchase order. When you record a delivery, choose which tracking number it arrived under:
+  that number shows as **Delivered** with the date, and the delivery history shows which parcel it
+  was. Undoing the delivery puts the number back to **Awaiting**.
+- **Carrier suggested from the tracking number.** Typing a tracking number on a purchase fills in the
+  carrier: the one you chose last time for that supplier and kind of number, or else an estimate
+  from the number's format (Royal Mail, DHL, Evri, DPD, FedEx, UPS). Change it and your choice is
+  remembered for next time.
+
 ## [0.30.0] - 2026-11-26
 
 ### Added

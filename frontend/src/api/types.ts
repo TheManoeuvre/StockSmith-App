@@ -403,6 +403,18 @@ export interface PurchaseReceipt {
   notes: string | null;
   /** One value per delivery, so a whole van-load can be undone as one thing. */
   batch_id: string | null;
+  /** The parcel this delivery arrived as, when one was chosen. */
+  tracking_number_id: number | null;
+}
+
+/** A carrier tracking number on a purchase order. An order can have several. */
+export interface PurchaseTrackingNumber {
+  id: number;
+  purchase_id: number;
+  tracking_number: string;
+  carrier: string | null;
+  /** null while the parcel is still awaited; otherwise when its latest delivery arrived. */
+  delivered_at: string | null;
 }
 
 export interface PurchaseLine {
@@ -441,6 +453,7 @@ export interface Purchase {
   delivery_cost: string | null;
   created_at: string;
   updated_at: string;
+  tracking_numbers: PurchaseTrackingNumber[];
   lines: PurchaseLine[];
 }
 
