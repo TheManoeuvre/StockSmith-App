@@ -44,8 +44,8 @@ archives the new ones.
 ## Placing and moving stock
 
 **Placing** says how much of an item is in a location. Do it from the item itself (its **Stored in**
-section, on a material's Stock tab or a product's Stock section) or from a location with **Place an
-item here**.
+section, on a material's Stock tab or a product's **Locations** tab) or from a location with **Place
+an item here**.
 
 You can split an item across several locations: 5 spools on the shelf and 20 in the loft. Stock
 you haven't placed anywhere is shown as **Unassigned**. That's normal, not a fault, and it's where
@@ -54,7 +54,31 @@ every existing item starts.
 One location per item is its **primary** one, the place you take from first. The first place you
 put an item becomes its primary; change it with **Make primary**.
 
-A product that has variants is placed per variant, because the variants hold the stock.
+A product that has variants is placed per variant, because the variants hold the stock. A default
+location saves you doing that one variant at a time.
+
+### Default location for a product
+
+On the **Locations** tab of a product with variants, choose a **Default location**. Then:
+
+- Variants that have no place yet are put there. A variant with no stock goes there when stock next
+  arrives.
+- Variants you've already placed somewhere else stay where they are.
+- Changing the default moves the variants that were only at the old one. **Clear** removes the
+  default and moves nothing.
+
+The tab lists only the variants that differ, under **Kept somewhere else**, and any that want doing
+something about, under **Needs attention**. The rest are behind **Show … kept at the default**.
+
+- **Set a different location for a variant** records all of that variant's stock as being there.
+- **Edit** on a variant splits it across places, moves some of it, or changes its primary one.
+- **Use default** records all of a variant's stock as being back in the default location. **Move all
+  to default** does the same for every variant that isn't there.
+
+The product's **Stock** tab shows one line summing this up, with **Manage locations**.
+
+You can't archive or delete a location while it's a product's default. **Empty into…** moves the
+default along with the stock.
 
 ### Moving
 
@@ -89,7 +113,8 @@ suggests the amount that just arrived, with the primary place filled in where th
 now** leaves it Unassigned. For an item with no place you can tick **Don't ask about this again**;
 its **Stored in** section then offers **Ask again**, and placing it switches asking back on.
 
-Items placed nowhere aren't changed automatically.
+Items placed nowhere aren't changed automatically. The exception is a variant of a product with a
+[default location](#default-location-for-a-product): stock arriving for it is placed there.
 
 ## When the numbers drift
 
@@ -176,7 +201,8 @@ When you approve:
 ## Archiving and deleting
 
 A location that has never held anything can be **deleted**. Once it has, it can only be
-**archived**, which keeps old history meaningful. A location must be empty, with its own
+**archived**, which keeps old history meaningful. Neither is possible while it's a product's
+[default location](#default-location-for-a-product). A location must be empty, with its own
 locations archived or moved, before you can archive it. Show archived locations with **Show
 archived** under the tree; you can unarchive one at any time.
 

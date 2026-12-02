@@ -132,6 +132,12 @@ class Product(Base):
     last_stock_take_id: Mapped[int | None] = mapped_column(
         ForeignKey("stock_takes.id", ondelete="SET NULL"), nullable=True
     )
+    # Where this product's variants are kept unless one says otherwise (docs/plan-locations.md
+    # §5.5). Set through services/placements, which also places the variants; unused by a product
+    # without variants.
+    default_location_id: Mapped[int | None] = mapped_column(
+        ForeignKey("locations.id", name="fk_products_default_location", ondelete="SET NULL"), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

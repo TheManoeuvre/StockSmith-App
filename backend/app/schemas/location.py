@@ -181,3 +181,27 @@ class ItemSummaryRead(BaseModel):
     placed: Decimal
     total: Decimal
     drift: Decimal
+
+
+class VariantStoredRead(BaseModel):
+    variant_id: int
+    variant_name: str
+    follows_default: bool
+    stored: StoredInRead
+
+
+class ProductStoredRead(BaseModel):
+    default_location_id: int | None
+    default_path: list[str] | None
+    variants: list[VariantStoredRead]
+
+
+class DefaultLocationRequest(BaseModel):
+    # None clears the default.
+    location_id: int | None
+
+
+class KeepVariantsRequest(BaseModel):
+    variant_ids: list[int] = Field(min_length=1)
+    # None means the product's default.
+    location_id: int | None = None

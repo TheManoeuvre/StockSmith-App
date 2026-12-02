@@ -109,6 +109,20 @@ export interface StoredIn {
   placements: StoredPlacement[];
 }
 
+export interface VariantStored {
+  variant_id: number;
+  variant_name: string;
+  /** Kept only at the product's default, or nowhere (so stock arriving goes there). */
+  follows_default: boolean;
+  stored: StoredIn;
+}
+
+export interface ProductStored {
+  default_location_id: number | null;
+  default_path: string[] | null;
+  variants: VariantStored[];
+}
+
 export interface ItemLocationSummary {
   material_id: number | null;
   product_id: number | null;
@@ -153,6 +167,12 @@ export const locationsApi = {
 
   setAskToPutAway: (ref: ItemRef, ask: boolean) => api.put<void>("/placements/put-away-preference", { ...ref, ask }),
   storedIn: (ref: ItemRef) => api.get<StoredIn>(`/placements/stored-in?${itemQuery(ref)}`),
+  productStored: (productId: number) => api.get<ProductStored>(`/placements/product/${productId}`),
+  setProductDefault: (productId: number, location_id: number | null) =>
+    api.put<void>(`/placements/product/${productId}/default`, { location_id }),
+  /** All of each variant's stock is recorded as being there; null means the product's default. */
+  keepVariantsAt: (productId: number, variant_ids: number[], location_id: number | null) =>
+    api.post<void>(`/placements/product/${productId}/keep`, { variant_ids, location_id }),
   summaries: () => api.get<ItemLocationSummary[]>("/placements/summary"),
   place: (ref: ItemRef, location_id: number, qty: string) =>
     api.post<StoredPlacement>("/placements", { ...ref, location_id, qty }),

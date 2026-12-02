@@ -716,3 +716,82 @@ class TestSummaryNamesWhereTheStockIs:
         await create_adjustment(session, 1, MaterialAdjustmentMode.adjust, Decimal(-2), "used")
         summary = (await placements.summaries(session))[(1, None, None)]
         assert (summary.primary_path, summary.extra_places) == (["Loft"], 0)
+
+
+class TestProductDefaultLocation:
+    async def _setup(self, session):
+        await _product(session)
+        session.add_all(
+            [
+                ProductVariant(id=1, product_id=1, variant_name="Small", current_stock=5),
+                ProductVariant(id=2, product_id=1, variant_name="Large", current_stock=0),
+            ]
+        )
+        await session.commit()
+        shelf = await locs.create_location(session, "Shelf", None)
+        loft = await locs.create_location(session, "Loft", None)
+        return shelf.id, loft.id, ItemRef(product_id=1, variant_id=1), ItemRef(product_id=1, variant_id=2)
+
+    async def _stock(self, session, variant_id, stock):
+        variant = await session.get(ProductVariant, variant_id)
+        variant.current_stock = stock
+        await session.commit()
+
+    async def test_choosing_it_places_stock_but_no_zero_rows(self, session):
+        shelf, _, small, large = await self._setup(session)
+        await placements.set_default_location(session, 1, shelf)
+        assert await _qty(session, small) == {shelf: Decimal(5)}
+        assert await _qty(session, large) == {}
+        view = await placements.product_stored(session, 1)
+        assert [v.follows_default for v in view.variants] == [True, True]
+
+    async def test_stock_arriving_for_an_unplaced_variant_goes_there(self, session):
+        shelf, _, _, large = await self._setup(session)
+        await placements.set_default_location(session, 1, shelf)
+        await self._stock(session, 2, 3)
+        assert await _qty(session, large) == {shelf: Decimal(3)}
+        await self._stock(session, 2, 4)
+        assert await _qty(session, large) == {shelf: Decimal(4)}
+
+    async def test_changing_it_moves_followers_and_leaves_exceptions(self, session):
+        shelf, loft, small, large = await self._setup(session)
+        await self._stock(session, 2, 2)
+        box = (await locs.create_location(session, "Box", None)).id
+        await placements.place(session, large, loft, Decimal(2))
+        await placements.set_default_location(session, 1, shelf)
+        await placements.set_default_location(session, 1, box)
+        assert await _qty(session, small) == {box: Decimal(5)}
+        assert await _qty(session, large) == {loft: Decimal(2)}
+
+    async def test_keeping_a_variant_elsewhere_and_returning_it(self, session):
+        shelf, loft, small, large = await self._setup(session)
+        await placements.set_default_location(session, 1, shelf)
+        await placements.move_item(session, small, shelf, loft, Decimal(2))
+        await placements.keep_variants_at(session, 1, [1, 2], loft)
+        assert await _qty(session, small) == {loft: Decimal(5)}
+        assert await _qty(session, large) == {loft: Decimal(0)}
+        await placements.keep_variants_at(session, 1, [1, 2], None)
+        assert await _qty(session, small) == {shelf: Decimal(5)}
+        assert await _qty(session, large) == {}
+
+    async def test_a_default_cannot_be_archived_or_deleted(self, session):
+        shelf, loft, _, _ = await self._setup(session)
+        await placements.set_default_location(session, 1, loft)
+        await placements.keep_variants_at(session, 1, [1], shelf)
+        with pytest.raises(HTTPException, match="default location"):
+            await locs.set_archived(session, loft, True)
+        with pytest.raises(HTTPException, match="default location"):
+            await locs.delete_location(session, loft)
+
+    async def test_emptying_into_another_location_takes_the_default_with_it(self, session):
+        shelf, loft, _, large = await self._setup(session)
+        await placements.set_default_location(session, 1, shelf)
+        await placements.empty_into(session, shelf, loft)
+        await self._stock(session, 2, 1)
+        assert await _qty(session, large) == {loft: Decimal(1)}
+
+    async def test_only_for_a_product_with_variants(self, session):
+        await _product(session)
+        shelf = await locs.create_location(session, "Shelf", None)
+        with pytest.raises(HTTPException):
+            await placements.set_default_location(session, 1, shelf.id)

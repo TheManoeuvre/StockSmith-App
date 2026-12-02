@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 
 from fastapi import HTTPException, status
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.location import Location, PlacementEvent, PlacementEventKind, PutAwayOptOut, StockPlacement
@@ -302,6 +302,10 @@ async def empty_into(session: AsyncSession, from_location_id: int, to_location_i
             await session.flush()
             if was_primary:
                 await _ensure_primary(session, ref)
+    # "Take everything out of here" includes being where new stock goes.
+    await session.execute(
+        update(Product).where(Product.default_location_id == from_location_id).values(default_location_id=to_location_id)
+    )
     await session.commit()
     return len(rows)
 
@@ -351,6 +355,138 @@ async def remove_placement(session: AsyncSession, placement_id: int) -> None:
     await session.flush()
     if was_primary:
         await _ensure_primary(session, ref)
+    await session.commit()
+
+
+# --- A product's default location ------------------------------------------------------------
+
+
+@dataclass
+class VariantStored:
+    variant_id: int
+    variant_name: str
+    # Kept only at the default, or nowhere (so stock arriving goes there).
+    follows_default: bool
+    stored: ItemStoredView
+
+
+@dataclass
+class ProductStoredView:
+    default_location_id: int | None
+    default_path: list[str] | None
+    variants: list[VariantStored]
+
+
+async def _product_and_variants(session: AsyncSession, product_id: int) -> tuple[Product, list[ProductVariant]]:
+    product = await session.get(Product, product_id)
+    if product is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+    variants = (
+        await session.scalars(
+            select(ProductVariant)
+            .where(ProductVariant.product_id == product_id, ProductVariant.is_active.is_(True))
+            .order_by(ProductVariant.id)
+        )
+    ).all()
+    return product, list(variants)
+
+
+def _follows(rows: list, default_id: int | None) -> bool:
+    return default_id is not None and (not rows or (len(rows) == 1 and rows[0].location_id == default_id))
+
+
+async def product_stored(session: AsyncSession, product_id: int) -> ProductStoredView:
+    product, variants = await _product_and_variants(session, product_id)
+    default_id = product.default_location_id
+    out = []
+    for v in variants:
+        view = await stored_in(session, ItemRef(product_id=product_id, variant_id=v.id))
+        out.append(VariantStored(v.id, v.variant_name, _follows(view.placements, default_id), view))
+    path = locs.path_names(await locs.load_nodes(session), default_id) if default_id is not None else None
+    return ProductStoredView(default_id, path, out)
+
+
+async def _forget_opt_out(session: AsyncSession, ref: ItemRef) -> None:
+    opted_out = await _opt_out(session, ref)
+    if opted_out is not None:
+        await session.delete(opted_out)
+
+
+async def set_default_location(session: AsyncSession, product_id: int, location_id: int | None) -> None:
+    """Chooses where a product's variants are kept. Variants with no place, or kept only at the
+    previous default, go to the new one; any kept elsewhere or split are left alone. Clearing the
+    default moves nothing."""
+    product, variants = await _product_and_variants(session, product_id)
+    if location_id is not None:
+        if not variants:
+            raise _bad("Only a product with variants has a default location.")
+        await _live_location(session, location_id)
+    previous = product.default_location_id
+    product.default_location_id = location_id
+    if location_id is not None:
+        for v in variants:
+            ref = ItemRef(product_id=product_id, variant_id=v.id)
+            rows = await item_placements(session, ref)
+            qty = Decimal(v.current_stock or 0)
+            if not rows:
+                if qty > 0:
+                    session.add(
+                        StockPlacement(location_id=location_id, qty=qty, is_primary=True, **ref.event_fields())
+                    )
+                    session.add(_event(ref, PlacementEventKind.place, qty, to_id=location_id))
+                    await _forget_opt_out(session, ref)
+            elif previous != location_id and _follows(rows, previous):
+                held = Decimal(rows[0].qty or 0)
+                rows[0].location_id = location_id
+                if held > 0:
+                    session.add(_event(ref, PlacementEventKind.move, held, from_id=previous, to_id=location_id))
+    await session.commit()
+
+
+async def keep_variants_at(
+    session: AsyncSession, product_id: int, variant_ids: list[int], location_id: int | None
+) -> None:
+    """Records that all of each variant's stock is in one location, replacing wherever it was
+    before. ``location_id`` None means the product's default. Totals never change."""
+    product, variants = await _product_and_variants(session, product_id)
+    target = location_id if location_id is not None else product.default_location_id
+    if target is None:
+        raise _bad("This product has no default location.")
+    await _live_location(session, target)
+    by_id = {v.id: v for v in variants}
+    if any(i not in by_id for i in variant_ids):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Variant not found")
+    for variant_id in variant_ids:
+        ref = ItemRef(product_id=product_id, variant_id=variant_id)
+        total = Decimal(by_id[variant_id].current_stock or 0)
+        rows = await item_placements(session, ref)
+        here = next((r for r in rows if r.location_id == target), None)
+        gathered = Decimal(here.qty or 0) if here is not None else ZERO
+        for row in rows:
+            if row is here:
+                continue
+            held = Decimal(row.qty or 0)
+            if held > 0:
+                session.add(_event(ref, PlacementEventKind.move, held, from_id=row.location_id, to_id=target))
+                gathered += held
+            await session.delete(row)
+        # Flushed before the survivor is made primary, for the one-primary-per-item index.
+        await session.flush()
+        if total > gathered:
+            session.add(_event(ref, PlacementEventKind.place, total - gathered, to_id=target))
+        elif gathered > total:
+            session.add(_event(ref, PlacementEventKind.remove, gathered - total, from_id=target))
+        # An empty variant at the default needs no row: it follows the default without one.
+        if total == 0 and target == product.default_location_id:
+            if here is not None:
+                await session.delete(here)
+        elif here is not None:
+            here.qty = total
+            here.is_primary = True
+        else:
+            session.add(StockPlacement(location_id=target, qty=total, is_primary=True, **ref.event_fields()))
+        await _forget_opt_out(session, ref)
+        await session.flush()
     await session.commit()
 
 

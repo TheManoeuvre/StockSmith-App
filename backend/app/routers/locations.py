@@ -4,11 +4,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.deps import get_db, require_auth
 from app.schemas.location import (
     ContentRowRead,
+    DefaultLocationRequest,
     EmptyIntoRequest,
     EmptyIntoResult,
     HistoryRead,
     ItemRefIn,
     ItemSummaryRead,
+    KeepVariantsRequest,
     LocationCreate,
     LocationDetailRead,
     LocationRead,
@@ -18,6 +20,7 @@ from app.schemas.location import (
     PathSegment,
     PlaceRequest,
     PlacementRead,
+    ProductStoredRead,
     QtyRequest,
     RangePreviewName,
     RangePreviewRead,
@@ -25,6 +28,7 @@ from app.schemas.location import (
     PutAwayPreference,
     ReplenishRead,
     StoredInRead,
+    VariantStoredRead,
 )
 from app.services import locations as locs
 from app.services import placements
@@ -208,7 +212,10 @@ async def stored_in(
     variant_id: int | None = Query(None),
     session: AsyncSession = Depends(get_db),
 ) -> StoredInRead:
-    v = await placements.stored_in(session, ItemRef(material_id, product_id, variant_id))
+    return _stored_read(await placements.stored_in(session, ItemRef(material_id, product_id, variant_id)))
+
+
+def _stored_read(v: placements.ItemStoredView) -> StoredInRead:
     return StoredInRead(
         name=v.item.name,
         unit=v.item.unit,
@@ -226,6 +233,40 @@ async def stored_in(
             for p in v.placements
         ],
     )
+
+
+@placements_router.get("/product/{product_id}", response_model=ProductStoredRead)
+async def product_stored(product_id: int, session: AsyncSession = Depends(get_db)) -> ProductStoredRead:
+    p = await placements.product_stored(session, product_id)
+    return ProductStoredRead(
+        default_location_id=p.default_location_id,
+        default_path=p.default_path,
+        variants=[
+            VariantStoredRead(
+                variant_id=v.variant_id,
+                variant_name=v.variant_name,
+                follows_default=v.follows_default,
+                stored=_stored_read(v.stored),
+            )
+            for v in p.variants
+        ],
+    )
+
+
+@placements_router.put("/product/{product_id}/default", status_code=status.HTTP_204_NO_CONTENT)
+async def set_default_location(
+    product_id: int, payload: DefaultLocationRequest, session: AsyncSession = Depends(get_db)
+) -> Response:
+    await placements.set_default_location(session, product_id, payload.location_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@placements_router.post("/product/{product_id}/keep", status_code=status.HTTP_204_NO_CONTENT)
+async def keep_variants(
+    product_id: int, payload: KeepVariantsRequest, session: AsyncSession = Depends(get_db)
+) -> Response:
+    await placements.keep_variants_at(session, product_id, payload.variant_ids, payload.location_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @placements_router.get("/summary", response_model=list[ItemSummaryRead])
