@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import type { Material, Purchase } from "../../api/types";
 import { roundQty } from "../../lib/format";
+import { formatAmount } from "../../lib/money";
 
 /**
  * Every delivery recorded against this order, newest first, each undoable on its own.
@@ -14,6 +15,7 @@ interface Batch {
   key: string;
   batchId: string | null;
   receivedAt: string;
+  trackingLabel: string | null;
   lines: { materialName: string; unit: string | undefined; qty: string; cost: string | null; receiptId: number }[];
 }
 
@@ -32,6 +34,9 @@ export function ReceiptHistoryPanel({
 }) {
   const batches = useMemo<Batch[]>(() => {
     const byKey = new Map<string, Batch>();
+    const trackingLabels = new Map<number | null, string>(
+      purchase.tracking_numbers.map((t) => [t.id, t.carrier ? `${t.tracking_number} (${t.carrier})` : t.tracking_number]),
+    );
     for (const line of purchase.lines) {
       const material = materials.find((m) => m.id === line.material_id);
       const materialName = material?.name ?? `Material #${line.material_id}`;
@@ -43,6 +48,7 @@ export function ReceiptHistoryPanel({
           key,
           batchId: receipt.batch_id,
           receivedAt: receipt.received_at,
+          trackingLabel: trackingLabels.get(receipt.tracking_number_id) ?? null,
           lines: [],
         };
         batch.lines.push({
@@ -56,7 +62,7 @@ export function ReceiptHistoryPanel({
       }
     }
     return [...byKey.values()].sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
-  }, [purchase.lines, materials]);
+  }, [purchase.lines, purchase.tracking_numbers, materials]);
 
   if (batches.length === 0) return null;
 
@@ -75,14 +81,19 @@ export function ReceiptHistoryPanel({
           <tbody>
             {batches.map((batch) => (
               <tr key={batch.key} className="border-b border-slate-100 align-top">
-                <td className="p-2 whitespace-nowrap">{batch.receivedAt.slice(0, 10)}</td>
+                <td className="p-2 whitespace-nowrap">
+                  {batch.receivedAt.slice(0, 10)}
+                  {batch.trackingLabel && (
+                    <div className="text-xs text-slate-500">Tracking {batch.trackingLabel}</div>
+                  )}
+                </td>
                 <td className="p-2">
                   <ul className="flex flex-col gap-0.5">
                     {batch.lines.map((line) => (
                       <li key={line.receiptId}>
                         {roundQty(line.qty, line.unit)} × {line.materialName}
                         {line.cost !== null && (
-                          <span className="ml-2 text-xs text-slate-500">billed £{Number(line.cost).toFixed(2)}</span>
+                          <span className="ml-2 text-xs text-slate-500">billed {formatAmount(line.cost)}</span>
                         )}
                       </li>
                     ))}

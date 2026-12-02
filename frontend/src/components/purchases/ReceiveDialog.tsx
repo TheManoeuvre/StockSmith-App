@@ -4,6 +4,7 @@ import { ErrorBanner } from "../common/ErrorBanner";
 import type { Material, Purchase, PurchaseLine } from "../../api/types";
 import type { ReceiptLineInput } from "../../api/purchases";
 import { normalizeQtyForUnit, roundQty, wholeNumberStepFor } from "../../lib/format";
+import { currencySymbol, formatAmount } from "../../lib/money";
 
 /**
  * Records one delivery: what turned up, of which lines, on what date.
@@ -38,7 +39,7 @@ export function ReceiveDialog({
   materials: Material[];
   busy: boolean;
   error: unknown;
-  onSubmit: (receivedAt: string, lines: ReceiptLineInput[]) => void;
+  onSubmit: (receivedAt: string, lines: ReceiptLineInput[], trackingNumberId: number | null) => void;
   onClose: () => void;
 }) {
   const open = useMemo(
@@ -46,6 +47,10 @@ export function ReceiveDialog({
     [purchase.lines],
   );
   const [receivedAt, setReceivedAt] = useState(todayLocalISO());
+  // Preselect the parcel only when there is no ambiguity: exactly one number still awaited.
+  // With several, guessing wrong would mark the wrong parcel delivered, so the user picks.
+  const awaiting = purchase.tracking_numbers.filter((t) => t.delivered_at === null);
+  const [trackingId, setTrackingId] = useState<string>(awaiting.length === 1 ? String(awaiting[0].id) : "");
   const unitFor = (line: PurchaseLine) => materials.find((m) => m.id === line.material_id)?.unit;
   const [qtys, setQtys] = useState<Record<number, string>>(() =>
     Object.fromEntries(open.map((l) => [l.id, roundQty(l.outstanding_qty, unitFor(l))])),
@@ -71,6 +76,7 @@ export function ReceiveDialog({
         qty: qtys[l.id],
         ...(costs[l.id] ? { total_cost: costs[l.id] } : {}),
       })),
+      trackingId ? Number(trackingId) : null,
     );
   };
 
@@ -105,6 +111,25 @@ export function ReceiveDialog({
               onChange={(e) => setReceivedAt(e.target.value)}
             />
           </label>
+          {purchase.tracking_numbers.length > 0 && (
+            <label className="flex flex-col gap-1">
+              <span className="text-sm">Tracking number</span>
+              <select
+                className="rounded border border-slate-300 px-2 py-1"
+                value={trackingId}
+                onChange={(e) => setTrackingId(e.target.value)}
+              >
+                <option value="">Not tracked / not sure</option>
+                {purchase.tracking_numbers.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.tracking_number}
+                    {t.carrier ? ` (${t.carrier})` : ""}
+                    {t.delivered_at ? " – already delivered" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <button onClick={receiveAll} className="rounded border border-slate-300 px-3 py-1.5 text-sm">
             Receive everything outstanding
           </button>
@@ -121,7 +146,7 @@ export function ReceiveDialog({
                 <th className="p-2">Already in</th>
                 <th className="p-2">Outstanding</th>
                 <th className="p-2">Receiving now</th>
-                <th className="p-2">Cost of this delivery (£)</th>
+                <th className="p-2">Cost of this delivery ({currencySymbol()})</th>
               </tr>
             </thead>
             <tbody>
@@ -179,7 +204,7 @@ export function ReceiveDialog({
         {zeroCostLines.length > 0 && (
           <p className="rounded bg-amber-50 p-2 text-sm text-amber-800">
             {zeroCostLines.length === 1 ? "One line has" : `${zeroCostLines.length} lines have`} no cost on the order,
-            so receiving will book {zeroCostLines.length === 1 ? "it" : "them"} in at £0 and pull the material's average
+            so receiving will book {zeroCostLines.length === 1 ? "it" : "them"} in at {formatAmount(0, 0)} and pull the material's average
             cost down. Add the cost to the order first, or enter it here.
           </p>
         )}

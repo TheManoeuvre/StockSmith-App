@@ -15,6 +15,7 @@ import { AttributeValuesPanel } from "../../components/products/AttributeValuesP
 import { BulkBomAmendModal } from "../../components/products/BulkBomAmendModal";
 import { AssetUploader } from "../../components/products/AssetUploader";
 import { StockSection } from "../../components/products/StockSection";
+import { ProductLocationsSection } from "../../components/locations/ProductLocationsSection";
 import { PricingSection } from "../../components/products/PricingSection";
 import { ProductPlatformSettingsPanel } from "../../components/products/ProductPlatformSettingsPanel";
 import { PlatformSyncSection } from "../../components/products/PlatformSyncSection";
@@ -45,6 +46,7 @@ import { productCategoriesApi } from "../../api/productCategories";
 import { CreatableSelect } from "../../components/common/CreatableSelect";
 import { StockCountFields } from "../../components/common/StockCountFields";
 import type { ABCClass, Product } from "../../api/types";
+import { formatAmount } from "../../lib/money";
 
 interface DetailsForm {
   name: string;
@@ -75,6 +77,7 @@ const TAB_IDS = [
   "variants",
   "stores",
   "stock",
+  "locations",
   "assets",
 ] as const;
 type TabId = (typeof TAB_IDS)[number];
@@ -409,7 +412,7 @@ function ProductDetail() {
   // bundles. Fall back to the default, the same way an unrecognised tab value does.
   const requested = requestedTab ?? "details";
   const activeTab =
-    product.is_bundle && (requested === "stock" || requested === "variants")
+    product.is_bundle && (requested === "stock" || requested === "locations" || requested === "variants")
       ? "details"
       : requested;
 
@@ -424,7 +427,12 @@ function ProductDetail() {
     { id: "pricing", label: "Pricing" },
     ...(!product.is_bundle ? [{ id: "variants", label: "Variants" }] : []),
     { id: "stores", label: "Stores" },
-    ...(!product.is_bundle ? [{ id: "stock", label: "Stock" }] : []),
+    ...(!product.is_bundle
+      ? [
+          { id: "stock", label: "Stock" },
+          { id: "locations", label: "Locations" },
+        ]
+      : []),
     { id: "assets", label: "Assets" },
   ];
 
@@ -531,7 +539,7 @@ function ProductDetail() {
                 ? "not costed"
                 : `${econ.marginPct.toFixed(0)}%${econ.missingPostage ? " (excl. postage)" : ""}`}
               {" · "}
-              COGS {econ.cogs == null ? "-" : `£${econ.cogs.toFixed(2)}`}
+              COGS {econ.cogs == null ? "-" : formatAmount(econ.cogs)}
             </p>
             {/* Toggleable from any tab, and through the guard, because flipping it rewrites
                 the tab set — a dirty editor on another tab still gets to warn. */}
@@ -874,6 +882,8 @@ function ProductDetail() {
           </section>
         )}
 
+        {activeTab === "locations" && !product.is_bundle && <LocationsTab productId={id} productName={product.name} />}
+
         {activeTab === "assets" && (
           <section>
             <AssetUploader productId={id} />
@@ -881,6 +891,23 @@ function ProductDetail() {
         )}
       </div>
     </DetailPanel>
+  );
+}
+
+function LocationsTab({ productId, productName }: { productId: number; productName: string }) {
+  const { data: variants } = useQuery({
+    queryKey: ["products", productId, "variants"],
+    queryFn: () => productsApi.listVariants(productId),
+  });
+  if (!variants) return null;
+  return (
+    <section>
+      <ProductLocationsSection
+        productId={productId}
+        productName={productName}
+        hasVariants={variants.some((v) => v.is_active)}
+      />
+    </section>
   );
 }
 
@@ -903,7 +930,7 @@ function SlideOverFooter({
           ? "not costed"
           : `${econ.marginPct.toFixed(0)}%${econ.missingPostage ? " (excl. postage)" : ""}`}
         {" · "}
-        COGS {econ.cogs == null ? "-" : `£${econ.cogs.toFixed(2)}`}
+        COGS {econ.cogs == null ? "-" : formatAmount(econ.cogs)}
       </p>
       <div className="flex items-center gap-2">
         <span className="text-[12px] text-slate-500">

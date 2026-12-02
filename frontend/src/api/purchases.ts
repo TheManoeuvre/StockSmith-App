@@ -40,9 +40,23 @@ export interface ReceiptLineInput {
   total_cost?: string | null;
 }
 
+export interface TrackingNumberInput {
+  tracking_number: string;
+  carrier?: string | null;
+}
+
+/** A suggested carrier for a tracking number: "history" repeats an earlier choice for this
+ * supplier, "format" is only an estimate from the number's shape. Both null when nothing fits. */
+export interface CarrierHint {
+  carrier: string | null;
+  source: "history" | "format" | null;
+}
+
 export interface ReceiptsInput {
   received_at?: string | null;
   notes?: string | null;
+  /** The parcel this delivery arrived as. Omit for an untracked delivery. */
+  tracking_number_id?: number | null;
   lines: ReceiptLineInput[];
 }
 
@@ -53,6 +67,20 @@ export const purchasesApi = {
   update: (id: number, input: PurchaseUpdateInput) => api.patch<Purchase>(`/purchases/${id}`, input),
   replaceLines: (id: number, lines: PurchaseLineInput[]) => api.put<Purchase>(`/purchases/${id}/lines`, lines),
   remove: (id: number) => api.delete<void>(`/purchases/${id}`),
+
+  carrierHint: (trackingNumber: string, supplierId: number | null) =>
+    api.get<CarrierHint>(
+      `/purchases/carrier-hint?tracking_number=${encodeURIComponent(trackingNumber)}${
+        supplierId != null ? `&supplier_id=${supplierId}` : ""
+      }`,
+    ),
+  addTrackingNumber: (id: number, input: TrackingNumberInput) =>
+    api.post<Purchase>(`/purchases/${id}/tracking-numbers`, input),
+  updateTrackingNumber: (id: number, trackingId: number, input: Partial<TrackingNumberInput>) =>
+    api.patch<Purchase>(`/purchases/${id}/tracking-numbers/${trackingId}`, input),
+  /** Refused by the backend while a delivery is recorded against the number. */
+  removeTrackingNumber: (id: number, trackingId: number) =>
+    api.delete<Purchase>(`/purchases/${id}/tracking-numbers/${trackingId}`),
 
   /** Record one delivery, covering however many lines of the order arrived in it. */
   createReceipts: (id: number, input: ReceiptsInput) => api.post<Purchase>(`/purchases/${id}/receipts`, input),

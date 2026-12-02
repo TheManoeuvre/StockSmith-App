@@ -12,6 +12,32 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **Your currency setting now applies everywhere.** Settings → Default currency used to change
+  only the currency a new manual order started in, while every cost, price, profit and total
+  showed `£` regardless. Costs, prices, margins, stock values, Insights and postage alerts now
+  show your chosen currency's symbol. Nothing is converted: switching currency relabels your
+  existing figures, so set it once at the start. Orders keep the currency they were entered in.
+- Insights numbers (thousands separators) now follow your computer's regional settings.
+
+### Fixed
+
+- Two error messages when recording a build showed `â€”` instead of a dash.
+
+### Added
+
+- **Tracking numbers on purchases.** Add one or more tracking numbers (and optionally the carrier)
+  to a purchase order. When you record a delivery, choose which tracking number it arrived under:
+  that number shows as **Delivered** with the date, and the delivery history shows which parcel it
+  was. Undoing the delivery puts the number back to **Awaiting**.
+- **Carrier suggested from the tracking number.** Typing a tracking number on a purchase fills in the
+  carrier: the one you chose last time for that supplier and kind of number, or else an estimate
+  from the number's format (Royal Mail, DHL, Evri, DPD, FedEx, UPS). Change it and your choice is
+  remembered for next time.
+
+## [0.30.0] - 2026-11-26
+
 ### Added
 
 - **Locations: record where your stock is kept.** A new **Locations** page (under Stock) lets you

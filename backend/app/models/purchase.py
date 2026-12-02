@@ -2,7 +2,7 @@ import enum
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, Index, Numeric, String, func
+from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, Index, Numeric, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, portable_enum
@@ -64,6 +64,15 @@ class Purchase(Base):
 
     lines: Mapped[list["MaterialPurchase"]] = relationship(back_populates="purchase", cascade="all, delete-orphan")
     supplier: Mapped["Supplier | None"] = relationship()
+    # Parcels the supplier has sent (or said they have). Eager (selectin) because every read
+    # path that returns a PurchaseRead needs them, and a lazy load during response
+    # serialisation raises MissingGreenlet on an async session.
+    tracking_numbers: Mapped[list["PurchaseTrackingNumber"]] = relationship(
+        back_populates="purchase",
+        cascade="all, delete-orphan",
+        order_by="PurchaseTrackingNumber.id",
+        lazy="selectin",
+    )
 
     @property
     def supplier_name(self) -> str | None:
@@ -160,6 +169,49 @@ class MaterialPurchaseReceipt(Base):
     # received_at would work only for as long as the server stamps it — it falls apart the
     # first time someone back-dates two separate deliveries to the same day.
     batch_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Which parcel this delivery arrived as, when the user said. Optional — plenty of
+    # deliveries are not tracked. Every receipt in a batch carries the same value. SET NULL
+    # rather than CASCADE so that nothing about a tracking number can ever delete stock
+    # history; the router refuses to remove a number that has deliveries anyway.
+    tracking_number_id: Mapped[int | None] = mapped_column(
+        ForeignKey("purchase_tracking_numbers.id", ondelete="SET NULL"), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     line: Mapped["MaterialPurchase"] = relationship(back_populates="receipts")
+    tracking_number: Mapped["PurchaseTrackingNumber | None"] = relationship(back_populates="receipts")
+
+
+class PurchaseTrackingNumber(Base):
+    """A carrier tracking number attached to a purchase order. An order can have several —
+    a supplier that splits an order across parcels sends a number for each.
+
+    Whether a parcel has arrived is derived, never stored: it is delivered once a receipt
+    points at it. That keeps "undo that delivery" a single operation, since there is no
+    second flag to forget to flip back.
+    """
+
+    __tablename__ = "purchase_tracking_numbers"
+    __table_args__ = (
+        UniqueConstraint("purchase_id", "tracking_number", name="uq_purchase_tracking_numbers_purchase_number"),
+        Index("ix_purchase_tracking_numbers_purchase", "purchase_id"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    purchase_id: Mapped[int] = mapped_column(ForeignKey("purchases.id", ondelete="CASCADE"), nullable=False)
+    tracking_number: Mapped[str] = mapped_column(String, nullable=False)
+    # Free text: carriers differ by country, so this is not an enum. The UI offers common
+    # names as suggestions only.
+    carrier: Mapped[str | None] = mapped_column(String, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    purchase: Mapped["Purchase"] = relationship(back_populates="tracking_numbers")
+    receipts: Mapped[list["MaterialPurchaseReceipt"]] = relationship(
+        back_populates="tracking_number", lazy="selectin"
+    )
+
+    @property
+    def delivered_at(self) -> datetime | None:
+        """When the latest delivery against this parcel arrived; None while it is awaited."""
+        stamps = [r.received_at for r in self.receipts]
+        return max(stamps) if stamps else None

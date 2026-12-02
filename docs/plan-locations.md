@@ -180,6 +180,24 @@ The aim: for an item that lives in one place, the location quantity stays right 
 - **Replenishment nudge:** when primary falls to zero (or its reorder level, if set later) and
   overflow holds stock — "Shelf 1 is empty; move 4 from the loft?" — reusing move-by-item.
 
+**Exception — a product default (§5.5):** a variant with no placement, whose product has a default
+location, gets its increase placed there.
+
+### 5.5 Product default location
+
+`products.default_location_id` says where a product's variants are kept unless one differs. It
+exists because a product with many variants otherwise needs placing, and showing, once per variant.
+
+- A variant **follows** the default when it has no placement, or exactly one, at the default. This
+  is derived, never stored per variant.
+- The default is made real with ordinary placements, so location contents, counts and §5.1 need no
+  special case. Choosing one places unplaced stock; changing it moves followers only.
+- No zero-quantity rows are created for empty variants: the placement is made when stock arrives
+  (`placement_hooks._add_at_default`).
+- Archiving or deleting a default location is refused for active products. **Empty into…**
+  repoints the default.
+- Products without variants have no default: their one placement already does the job.
+
 ### 5.3 Where it hooks in — one choke point, not nine
 
 Stock is changed in many places (`builds.py`, `allocation.py`, `order_parcels.py`,
@@ -319,8 +337,10 @@ place with nothing recorded in it can still be counted, which is how stock found
     *Add child · Generate range · Move location · Empty into… · Print label · Count this
     location*, and its movement history.
   - Header: *Needs attention* (drift) and *Unplaced stock* shortcuts.
-- **On items:** a **Stored in** section on the material detail and the product/variant
-  `StockSection`: placements, Unassigned remainder, drift warning, Place / Move actions.
+- **On items:** a **Stored in** section on the material detail and on the product's **Locations**
+  tab: placements, Unassigned remainder, drift warning, Place / Move actions. For a product with
+  variants the tab shows the default (§5.5) and only the variants that differ or need attention;
+  the Stock tab keeps a one-line summary.
 - **Lists:** Location column + filters on Materials and Products.
 - **Order page** (phase 4): the pick location next to each line; pick list sorted by location.
 - **Settings:** label size only. Creating and managing locations is not a setting.

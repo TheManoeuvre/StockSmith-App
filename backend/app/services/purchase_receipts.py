@@ -24,7 +24,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models.material import Material, MaterialAdjustment
-from app.models.purchase import MaterialPurchase, MaterialPurchaseReceipt, Purchase, PurchaseStatus
+from app.models.purchase import (
+    MaterialPurchase,
+    MaterialPurchaseReceipt,
+    Purchase,
+    PurchaseStatus,
+    PurchaseTrackingNumber,
+)
 from app.services.costing import recompute_materials
 from app.services.platforms.base import ensure_utc
 from app.services.validation import validate_qty_for_unit
@@ -65,6 +71,9 @@ async def _load_purchase(session: AsyncSession, purchase_id: int) -> Purchase:
             # reads purchase.supplier_name — so supplier has to be eager-loaded here or
             # serialising the response lazy-loads on a committed async session (MissingGreenlet).
             selectinload(Purchase.supplier),
+            # populate_existing re-reads these too, so a delivery just added or undone shows
+            # up in each tracking number's delivered_at on the response.
+            selectinload(Purchase.tracking_numbers).selectinload(PurchaseTrackingNumber.receipts),
         )
         .execution_options(populate_existing=True)
     )
@@ -100,10 +109,12 @@ async def record_receipts(
     lines: list[tuple[int, Decimal, Decimal | None]],
     received_at: datetime | None = None,
     notes: str | None = None,
+    tracking_number_id: int | None = None,
 ) -> Purchase:
     """Record one delivery against a purchase order. `lines` is (line_id, qty, total_cost?).
 
-    Commits.
+    `tracking_number_id`, when given, ties the whole delivery to one of the order's tracking
+    numbers. Commits.
     """
     if not lines:
         raise HTTPException(status_code=http_status.HTTP_400_BAD_REQUEST, detail="Nothing to receive")
@@ -112,6 +123,12 @@ async def record_receipts(
     by_id = {line.id: line for line in purchase.lines}
     at = received_at or datetime.now(timezone.utc)
     batch_id = uuid.uuid4().hex
+
+    if tracking_number_id is not None and tracking_number_id not in {t.id for t in purchase.tracking_numbers}:
+        raise HTTPException(
+            status_code=http_status.HTTP_400_BAD_REQUEST,
+            detail="That tracking number is not on this purchase order",
+        )
 
     # Every check runs before anything is written, so a delivery with one bad line does not
     # half-apply and leave the user to work out which half.
@@ -166,7 +183,12 @@ async def record_receipts(
     for line_id, qty, total_cost in lines:
         by_id[line_id].receipts.append(
             MaterialPurchaseReceipt(
-                qty=qty, total_cost=total_cost, received_at=at, notes=notes, batch_id=batch_id
+                qty=qty,
+                total_cost=total_cost,
+                received_at=at,
+                notes=notes,
+                batch_id=batch_id,
+                tracking_number_id=tracking_number_id,
             )
         )
 
