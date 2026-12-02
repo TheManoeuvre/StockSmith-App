@@ -514,6 +514,20 @@ async def check_order_unfulfillable_alerts(session: AsyncSession) -> None:
         return
 
     awaiting = await get_orders_awaiting_inventory(session)
+    # Made-to-order products never hold finished stock, so an order for one is always "short"
+    # by design. Unless the user opted in, leave those lines out of the sweep entirely (they
+    # still show on the dashboard); a line that drops out here has its dedup state cleared
+    # below like any resolved one, so switching the option on later alerts for it afresh.
+    if not (await get_notification_settings(session)).notify_made_to_order_shortfalls:
+        product_ids = {line.product_id for line in awaiting if line.product_id is not None}
+        made_to_order_ids = set(
+            (
+                await session.execute(
+                    select(Product.id).where(Product.id.in_(product_ids), Product.made_to_order.is_(True))
+                )
+            ).scalars()
+        ) if product_ids else set()
+        awaiting = [line for line in awaiting if line.product_id not in made_to_order_ids]
     previous_awaiting_keys = set((await _load_alert_state_map(session, _ORDER_UNFULFILLABLE_KEY)).keys())
     previous_blocked_keys = set((await _load_alert_state_map(session, _ORDER_BLOCKED_KEY)).keys())
     current_awaiting_keys: set[str] = set()

@@ -50,6 +50,7 @@ class NotificationSettingsRead(BaseModel):
     stock_take_reminder_day_of_week: int | None
 
     pending_order_threshold: int
+    notify_made_to_order_shortfalls: bool
 
     alert_types: list[NotificationTypeSettingRead]
 
@@ -84,6 +85,8 @@ class NotificationSettingsUpdate(BaseModel):
     stock_take_reminder_day_of_week: int | None = Field(default=None, ge=0, le=6)
 
     pending_order_threshold: int = Field(ge=1)
+    # Optional so a client that predates it keeps working; omitted means off.
+    notify_made_to_order_shortfalls: bool = False
 
     alert_types: list[NotificationTypeSettingUpdate]
 
