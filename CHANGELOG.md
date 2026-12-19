@@ -27,6 +27,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Add a value to an existing variant attribute without retyping the others.** On a product's
+  Variants tab, an attribute that already has variants (say Colour and Size) now shows the values
+  it has and an **Add values** box. Type `Pink` and Generate variants creates Pink in every
+  existing size; before, you had to re-enter every size or the request failed.
 - **Tracking numbers on purchases.** Add one or more tracking numbers (and optionally the carrier)
   to a purchase order. When you record a delivery, choose which tracking number it arrived under:
   that number shows as **Delivered** with the date, and the delivery history shows which parcel it
