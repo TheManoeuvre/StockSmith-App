@@ -187,6 +187,47 @@ class TestOrderUnfulfillableDedup:
         assert notification.title == "Order #103: 1 item short"
 
 
+class TestMadeToOrderShortfalls:
+    async def _setup(self, session, monkeypatch, *, opt_in: bool, made_to_order: bool = True):
+        await _set_type(session, NotificationCategory.order_unfulfillable)
+        await _set_type(session, NotificationCategory.order_blocked)
+        product = Product(name="Bespoke", sku="BTO-1", made_to_order=made_to_order, current_stock=0, allocated_qty=0)
+        session.add(product)
+        await session.flush()
+        settings_row = await notifications.get_notification_settings(session)
+        settings_row.notify_made_to_order_shortfalls = opt_in
+        await session.commit()
+        lines = [
+            OrderAwaitingInventory(
+                line_id=1, order_id=101, product_id=product.id, variant_id=None, product_name="Bespoke",
+                variant_name=None, short_by=1, order_placed_at=datetime.now(timezone.utc), platform=None,
+                has_bom=has_bom,
+            )
+            for has_bom in (True, False)
+        ]
+        lines[1].line_id = 2
+        monkeypatch.setattr(notification_alerts, "get_orders_awaiting_inventory", lambda s: _awaiting_stub(lines))
+
+    async def test_default_is_off(self, session):
+        settings_row = await notifications.get_notification_settings(session)
+        assert settings_row.notify_made_to_order_shortfalls is False
+
+    async def test_made_to_order_lines_are_skipped_by_default(self, session, monkeypatch):
+        await self._setup(session, monkeypatch, opt_in=False)
+        await notification_alerts.check_order_unfulfillable_alerts(session)
+        assert await _notification_titles(session) == []
+
+    async def test_made_to_order_lines_alert_when_opted_in(self, session, monkeypatch):
+        await self._setup(session, monkeypatch, opt_in=True)
+        await notification_alerts.check_order_unfulfillable_alerts(session)
+        assert len(await _notification_titles(session)) == 2
+
+    async def test_ordinary_products_still_alert_when_not_opted_in(self, session, monkeypatch):
+        await self._setup(session, monkeypatch, opt_in=False, made_to_order=False)
+        await notification_alerts.check_order_unfulfillable_alerts(session)
+        assert len(await _notification_titles(session)) == 2
+
+
 class TestOrderBlockedDedup:
     def _blocked(self, line_id: int) -> OrderAwaitingInventory:
         return OrderAwaitingInventory(

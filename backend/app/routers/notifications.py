@@ -43,6 +43,7 @@ def _settings_read(settings_row, type_rows: list[NotificationTypeSettings]) -> N
         stock_take_reminder_hour_local=settings_row.stock_take_reminder_hour_local,
         stock_take_reminder_day_of_week=settings_row.stock_take_reminder_day_of_week,
         pending_order_threshold=settings_row.pending_order_threshold,
+        notify_made_to_order_shortfalls=settings_row.notify_made_to_order_shortfalls,
         alert_types=[NotificationTypeSettingRead.model_validate(row) for row in type_rows],
     )
 
@@ -103,6 +104,7 @@ async def update_notification_settings(
         payload.stock_take_reminder_day_of_week if payload.stock_take_reminder_frequency.value == "weekly" else None
     )
     settings_row.pending_order_threshold = payload.pending_order_threshold
+    settings_row.notify_made_to_order_shortfalls = payload.notify_made_to_order_shortfalls
 
     for type_payload in payload.alert_types:
         row = type_rows_by_type[type_payload.alert_type]

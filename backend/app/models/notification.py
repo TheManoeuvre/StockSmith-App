@@ -1,6 +1,7 @@
 import enum
 from datetime import datetime
 
+import sqlalchemy as sa
 from sqlalchemy import CheckConstraint, DateTime, Integer, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -244,6 +245,13 @@ class NotificationSettings(Base):
     # Threshold for the "pending order count over threshold" alert — kept configurable
     # rather than hard-coded so a shop's normal backlog size doesn't spam this forever.
     pending_order_threshold: Mapped[int] = mapped_column(Integer, nullable=False, default=20)
+
+    # Made-to-order products hold no finished stock by design, so an order for one is always
+    # "short" and would raise order_unfulfillable on every sale. Off by default: those lines
+    # are skipped by the order shortfall alerts unless the user opts in.
+    notify_made_to_order_shortfalls: Mapped[bool] = mapped_column(
+        nullable=False, default=False, server_default=sa.false()
+    )
 
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
