@@ -75,6 +75,7 @@ export interface NotificationSettings {
   stock_take_reminder_hour_local: number;
   stock_take_reminder_day_of_week: number | null;
   pending_order_threshold: number;
+  notify_made_to_order_shortfalls: boolean;
   alert_types: NotificationTypeSetting[];
 }
 
@@ -98,6 +99,7 @@ export interface NotificationSettingsUpdate {
   stock_take_reminder_hour_local: number;
   stock_take_reminder_day_of_week: number | null;
   pending_order_threshold: number;
+  notify_made_to_order_shortfalls: boolean;
   alert_types: NotificationTypeSetting[];
 }
 

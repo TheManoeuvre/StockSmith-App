@@ -89,6 +89,7 @@ interface Form {
   stockTakeReminderHourLocal: number;
   stockTakeReminderDayOfWeek: number;
   pendingOrderThreshold: string;
+  notifyMadeToOrderShortfalls: boolean;
   alertTypes: FormAlertType[];
 }
 
@@ -110,6 +111,7 @@ function toForm(settings: NotificationSettingsValue): Form {
     stockTakeReminderHourLocal: settings.stock_take_reminder_hour_local,
     stockTakeReminderDayOfWeek: settings.stock_take_reminder_day_of_week ?? 0,
     pendingOrderThreshold: String(settings.pending_order_threshold),
+    notifyMadeToOrderShortfalls: settings.notify_made_to_order_shortfalls,
     alertTypes: settings.alert_types,
   };
 }
@@ -165,6 +167,7 @@ export function NotificationSettings() {
         stock_take_reminder_day_of_week:
           value.stockTakeReminderFrequency === "weekly" ? value.stockTakeReminderDayOfWeek : null,
         pending_order_threshold: Number(value.pendingOrderThreshold) || 1,
+        notify_made_to_order_shortfalls: value.notifyMadeToOrderShortfalls,
         alert_types: value.alertTypes,
       }),
     onSuccess: (saved) => {
@@ -542,6 +545,21 @@ export function NotificationSettings() {
             </div>
           ))}
         </div>
+        <label className="mt-3 flex items-start gap-2 border-t border-slate-100 pt-3 text-sm">
+          <input
+            type="checkbox"
+            className="mt-0.5"
+            checked={form.notifyMadeToOrderShortfalls}
+            onChange={(e) => setField("notifyMadeToOrderShortfalls", e.target.checked)}
+          />
+          <span>
+            Also alert for made-to-order products
+            <span className="block text-xs text-slate-500">
+              Made-to-order products hold no stock, so every order for one is short. Off by default:
+              the two order alerts above skip them.
+            </span>
+          </span>
+        </label>
       </SettingsCard>
 
       {/* One card of Notification settings is one PUT — every section above shares this

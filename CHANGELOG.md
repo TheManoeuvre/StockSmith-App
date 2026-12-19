@@ -27,6 +27,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Choose whether made-to-order products raise order alerts.** Made-to-order products hold no stock,
+  so every order for one used to trigger an "Order awaiting product" alert. Those alerts now skip them
+  by default; tick **Also alert for made-to-order products** under Settings → Notifications → Alert
+  types to get them.
 - **Add a value to an existing variant attribute without retyping the others.** On a product's
   Variants tab, an attribute that already has variants (say Colour and Size) now shows the values
   it has and an **Add values** box. Type `Pink` and Generate variants creates Pink in every
