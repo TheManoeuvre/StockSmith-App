@@ -42,6 +42,14 @@ own SKU, price and stock. A variant uses the product's BOM unless you change it 
 **Variants** tab you can override individual lines, so a large size uses more material than a
 small one.
 
+**Adding an option later** — say a new colour on a product that already has colours and sizes: open
+**Variant attributes** on the **Variants** tab, type the new value (for example `Pink`) in that
+attribute's **Add values** box, and click **Generate variants**. StockSmith creates only the
+combinations that don't exist yet (Pink in every size); existing variants, stock and overrides are
+left alone. Recipe rules you set there apply only to the new variants, so if a new variant should
+use the same recipe as an existing value (a large size using more material), set that value's rule
+again.
+
 ## Builds
 
 When you make products, **record a build** on the product's **Stock** tab. A build:
@@ -110,6 +118,12 @@ telling you to reorder something that's already on its way.
 From recent orders, StockSmith works out how fast each material is being used and how many
 weeks your stock will last. The Materials page and Dashboard warn you when a material is running
 low. The thresholds are in **Settings › Forecasting**.
+
+Stock on order is taken into account, using the purchase's expected arrival date (or an estimate
+from the supplier's lead time). This applies to a material's own **reorder threshold** too: if
+what's on the shelf plus what's due within the lead time and warning window is above the
+threshold, you won't be warned. An order that's due much later doesn't silence the warning, and
+one that's overdue counts as arriving now.
 
 ## Locations
 

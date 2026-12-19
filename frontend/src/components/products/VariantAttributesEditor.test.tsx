@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../api/client", async () => (await import("../../test/fakeBackend")).clientMock());
 vi.mock("../../lib/tauri", () => ({
@@ -55,12 +55,12 @@ const OVER_LIMIT = {
   ],
 };
 
-function renderEditor() {
+function renderEditor(product: never = PRODUCT) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <DirtyRegistryProvider>
-        <VariantAttributesEditor product={PRODUCT} />
+        <VariantAttributesEditor product={product} />
       </DirtyRegistryProvider>
     </QueryClientProvider>
   );
@@ -302,4 +302,81 @@ it("pools non-colour materials by category and labels them without the shared na
   expect(await screen.findByLabelText("Square Natural Edge | 10x10cm")).not.toBeChecked();
   expect(screen.getByLabelText("Round Natural Edge | 10cm (original)")).toBeChecked();
   expect(screen.queryByLabelText("Brown Box")).toBeNull(); // another category
+});
+
+describe("adding a value to an existing attribute", () => {
+  const WITH_ATTRIBUTES = {
+    ...(PRODUCT as object),
+    variant_attribute1_name: "Colour",
+    variant_attribute2_name: "Size",
+  } as never;
+
+  const variant = (id: number, colour: string, size: string) => ({
+    id,
+    product_id: 48,
+    variant_name: `${colour} / ${size}`,
+    attribute1_value: colour,
+    attribute2_value: size,
+    attribute3_value: null,
+  });
+
+  beforeEach(() => {
+    setRoutes([
+      { method: "GET", path: "/products/48/bom", respond: () => [] },
+      {
+        method: "GET",
+        path: "/products/48/variants",
+        respond: () => [
+          variant(1, "Red", "Small"),
+          variant(2, "Red", "Large"),
+          variant(3, "Blue", "Small"),
+          variant(4, "Blue", "Large"),
+        ],
+      },
+      { method: "GET", path: "/materials", respond: () => [] },
+      { method: "GET", path: "/materials/colours", respond: () => [] },
+      { method: "POST", path: "/products/48/variants/generate", respond: () => [] },
+    ]);
+  });
+
+  it("sends the existing sizes along with the new colour, so only Pink's combinations are created", async () => {
+    renderEditor(WITH_ATTRIBUTES);
+    // Variants exist, so the form starts collapsed.
+    await userEvent.click(await screen.findByRole("button", { name: /Variant attributes/ }));
+
+    expect(await screen.findByText(/Already has: Red, Blue\./)).toBeInTheDocument();
+    expect(screen.getByText(/Already has: Small, Large\./)).toBeInTheDocument();
+
+    const [colourBox] = screen.getAllByPlaceholderText("New values to add");
+    await userEvent.type(colourBox, "Pink");
+    await userEvent.click(screen.getByRole("button", { name: "Generate variants" }));
+
+    await waitFor(() => expect(generateCalls()).toHaveLength(1));
+    const body = generateCalls()[0].body as { attributes: { name: string; values: string[] }[] };
+    expect(body.attributes.map((a) => [a.name, a.values])).toEqual([
+      ["Colour", ["Red", "Blue", "Pink"]],
+      ["Size", ["Small", "Large"]],
+    ]);
+  });
+
+  it("won't generate until something new has been typed", async () => {
+    renderEditor(WITH_ATTRIBUTES);
+    await userEvent.click(await screen.findByRole("button", { name: /Variant attributes/ }));
+    await screen.findByText(/Already has: Red, Blue\./);
+
+    expect(screen.getByRole("button", { name: "Generate variants" })).toBeDisabled();
+  });
+
+  it("doesn't duplicate a value that is typed again, whatever its case", async () => {
+    renderEditor(WITH_ATTRIBUTES);
+    await userEvent.click(await screen.findByRole("button", { name: /Variant attributes/ }));
+
+    const [colourBox] = await screen.findAllByPlaceholderText("New values to add");
+    await userEvent.type(colourBox, "red, Pink");
+    await userEvent.click(screen.getByRole("button", { name: "Generate variants" }));
+
+    await waitFor(() => expect(generateCalls()).toHaveLength(1));
+    const body = generateCalls()[0].body as { attributes: { values: string[] }[] };
+    expect(body.attributes[0].values).toEqual(["Red", "Blue", "Pink"]);
+  });
 });

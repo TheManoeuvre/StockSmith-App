@@ -12,12 +12,29 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **Your currency setting now applies everywhere.** Settings → Default currency used to change
+  only the currency a new manual order started in, while every cost, price, profit and total
+  showed `£` regardless. Costs, prices, margins, stock values, Insights and postage alerts now
+  show your chosen currency's symbol. Nothing is converted: switching currency relabels your
+  existing figures, so set it once at the start. Orders keep the currency they were entered in.
+- Insights numbers (thousands separators) now follow your computer's regional settings.
+
+### Fixed
+
+- Two error messages when recording a build showed `â€”` instead of a dash.
+
 ### Added
 
 - **Choose whether made-to-order products raise order alerts.** Made-to-order products hold no stock,
   so every order for one used to trigger an "Order awaiting product" alert. Those alerts now skip them
   by default; tick **Also alert for made-to-order products** under Settings → Notifications → Alert
   types to get them.
+- **Add a value to an existing variant attribute without retyping the others.** On a product's
+  Variants tab, an attribute that already has variants (say Colour and Size) now shows the values
+  it has and an **Add values** box. Type `Pink` and Generate variants creates Pink in every
+  existing size; before, you had to re-enter every size or the request failed.
 - **Tracking numbers on purchases.** Add one or more tracking numbers (and optionally the carrier)
   to a purchase order. When you record a delivery, choose which tracking number it arrived under:
   that number shows as **Delivered** with the date, and the delivery history shows which parcel it

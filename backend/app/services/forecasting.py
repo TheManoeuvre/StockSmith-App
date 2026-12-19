@@ -419,8 +419,16 @@ async def compute_material_forecasts(
         # so this only fills the no-forecast gap.
         out_of_stock_on_bom = current_qty <= 0 and on_order_qty <= 0 and m.id in live_bom_material_ids
 
+        # The manual reorder floor credits stock that is on its way, but only stock due within
+        # the lead time plus the warning window: a PO that won't land for months doesn't stop
+        # the shelf running bare meanwhile. Overdue lines count as arriving now (see
+        # _get_on_order_lines), so a late delivery doesn't keep re-alerting either.
+        floor_horizon_weeks = warning_weeks + Decimal(lead_time_days) / _BUSINESS_DAYS_PER_WEEK
+        arriving_soon_qty = sum((qty for arrival, qty in inflows if arrival <= floor_horizon_weeks), Decimal(0))
+        below_floor = reorder_threshold > 0 and current_qty + arriving_soon_qty <= reorder_threshold
+
         if not pieces or not sufficient_history:
-            if include_all or out_of_stock_on_bom or (reorder_threshold > 0 and current_qty <= reorder_threshold):
+            if include_all or out_of_stock_on_bom or below_floor:
                 forecasts.append(
                     MaterialForecast(
                         material_id=m.id,
@@ -465,7 +473,7 @@ async def compute_material_forecasts(
             status = "critical"
         elif weeks is not None and weeks <= effective_warning:
             status = "warning"
-        elif reorder_threshold > 0 and current_qty <= reorder_threshold:
+        elif below_floor:
             status = "warning"  # manual floor override — forecast says fine, but the user's own floor says otherwise
         elif include_all:
             status = "ok"  # healthy — only surfaced when the caller wants every material

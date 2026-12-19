@@ -4,6 +4,7 @@ import {
   formatDayMonthRange,
   isWholeNumberUnit,
   normalizeQtyForUnit,
+  qtyInputValue,
   qtyWithUnit,
   roundQty,
   sellableSummary,
@@ -167,6 +168,14 @@ describe("units added in Settings", () => {
     expect(normalizeQtyForUnit("2.6", "g")).toBe("2.6");
     expect(isWholeNumberUnit("each")).toBe(true);
     expect(isWholeNumberUnit("m")).toBe(false);
+  });
+
+  it("fills a quantity input to the unit's places, trimming only unbounded units", () => {
+    withMetres();
+    expect(qtyInputValue("1000.0000", "m")).toBe("1000.00");
+    expect(qtyInputValue("0.0000", "each")).toBe("0");
+    expect(qtyInputValue("1000.5000", "g")).toBe("1000.5");
+    expect(qtyInputValue(null, "g")).toBe("");
   });
 
   it("does not round a bounded unit's quantity to a whole number", () => {

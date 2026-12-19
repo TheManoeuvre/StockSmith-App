@@ -34,11 +34,12 @@ import {
   formatDayMonth,
   isLowStock,
   normalizeQtyForUnit,
+  qtyInputValue,
   roundQty,
   unitSuffix,
   wholeNumberStepFor,
 } from "../../lib/format";
-import { formatUnitCost } from "../../lib/money";
+import { formatAmount, formatUnitCost } from "../../lib/money";
 import {
   formatLeadTime,
   formatWeeksShort,
@@ -262,8 +263,8 @@ function MaterialDetail() {
             productUrl: material.product_url ?? "",
             defaultSupplier: material.default_supplier_name ?? "",
             defaultSupplierId: material.default_supplier_id,
-            typicalReorderQty: material.typical_reorder_qty ?? "",
-            reorderThreshold: material.reorder_threshold,
+            typicalReorderQty: qtyInputValue(material.typical_reorder_qty, material.unit),
+            reorderThreshold: qtyInputValue(material.reorder_threshold, material.unit),
             abcClass: material.abc_class,
             stockTakeIntervalDays:
               material.stock_take_interval_days === null
@@ -559,10 +560,10 @@ function MaterialDetail() {
           <p className="text-[12px] text-slate-500">
             Used in {material.used_in_product_count ?? 0}{" "}
             {(material.used_in_product_count ?? 0) === 1 ? "product" : "products"}{" "}
-            · stock value £
-            {(
-              Number(material.current_qty) * Number(material.avg_unit_cost)
-            ).toFixed(2)}
+            · stock value{" "}
+            {formatAmount(
+              Number(material.current_qty) * Number(material.avg_unit_cost),
+            )}
           </p>
         </div>
 
@@ -901,12 +902,12 @@ function MaterialDetail() {
                     <div className="flex items-center gap-2">
                       <input
                         className="w-28 rounded border border-slate-300 px-2 py-1"
-                        step="1"
+                        step={wholeNumberStepFor(unit)}
                         value={reorderThreshold}
                         onChange={(e) => setReorderThreshold(e.target.value)}
                         onBlur={(e) =>
                           setReorderThreshold(
-                            Math.round(Number(e.target.value) || 0).toString(),
+                            qtyInputValue(Number(e.target.value) || 0, unit),
                           )
                         }
                       />
@@ -917,14 +918,14 @@ function MaterialDetail() {
                     <div className="flex items-center gap-2">
                       <input
                         className="w-28 rounded border border-slate-300 px-2 py-1"
-                        step="1"
+                        step={wholeNumberStepFor(unit)}
                         value={typicalReorderQty}
                         onChange={(e) => setTypicalReorderQty(e.target.value)}
                         onBlur={(e) =>
                           setTypicalReorderQty(
                             e.target.value.trim() === ""
                               ? ""
-                              : Math.round(Number(e.target.value) || 0).toString(),
+                              : qtyInputValue(Number(e.target.value) || 0, unit),
                           )
                         }
                       />
@@ -1180,7 +1181,7 @@ function SlideOverFooter({ material }: { material: Material }) {
       <p className="text-[12px] text-slate-500">
         Used in {material.used_in_product_count ?? 0}{" "}
         {(material.used_in_product_count ?? 0) === 1 ? "product" : "products"} ·
-        stock value £{stockValue.toFixed(2)}
+        stock value {formatAmount(stockValue)}
       </p>
       <div className="flex items-center gap-2">
         <span className="text-[12px] text-slate-500">
