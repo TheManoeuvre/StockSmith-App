@@ -146,7 +146,11 @@ export const ordersApi = {
     api.post<Order>(`/orders/lines/${lineId}/correct-shipped`, { qty }),
   mapSku: (lineId: number, input: { product_id?: number | null; variant_id?: number | null }) =>
     api.post<Order>(`/orders/lines/${lineId}/map-sku`, input),
-  substituteLine: (lineId: number, input: { variant_id: number; qty: number; reason?: string | null }) =>
+  // Give a variation (its product is implied), or a product that has no variations.
+  substituteLine: (
+    lineId: number,
+    input: { variant_id?: number | null; product_id?: number | null; qty: number; reason?: string | null },
+  ) =>
     api.post<Order>(`/orders/lines/${lineId}/substitute`, input),
   undoSubstitution: (substitutionId: number) =>
     api.post<Order>(`/orders/substitutions/${substitutionId}/undo`),
