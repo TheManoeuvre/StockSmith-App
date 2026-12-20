@@ -222,6 +222,51 @@ it("says where to pick a line from once locations exist, while units are still t
   expect(await screen.findByText(/Pick from Workshop › Shelf \(\+1 more place\)/)).toBeInTheDocument();
 });
 
+it("substitutes a line for a different product: picks the product, then its variation, and posts both", async () => {
+  const user = userEvent.setup();
+  extraRoutes = [
+    { method: "GET", path: "/products/9/variants", respond: () => [{ id: 90, product_id: 9, variant_name: "Slate", is_active: true }] },
+    { method: "GET", path: /^\/products\?/, respond: () => ({ items: [
+      { id: 9, name: "Slate Coaster", product_category_name: null },
+      { id: 12, name: "Ceramic Coaster", product_category_name: null },
+    ], total: 2 }) },
+    { method: "GET", path: "/products/12/variants", respond: () => [{ id: 120, product_id: 12, variant_name: "White", is_active: true }] },
+    { method: "POST", path: "/orders/lines/1/substitute", respond: () => order() },
+  ] as typeof extraRoutes;
+  await renderOrder({
+    lines: [
+      {
+        id: 1, order_id: 42, product_id: 9, variant_id: 90, product_name: "Slate Coaster", variant_name: "Slate", sku: null,
+        ordered_qty: 4, allocated_qty: 0, shipped_qty: 0, short_shipped_qty: 0, unit_price: "5.00", currency: "GBP",
+        external_line_id: null, needs_mapping: false, cost_per_unit_snapshot: null, variation_text: null,
+        substituted_from: null, substituted_to: [],
+      },
+    ],
+  });
+
+  await user.click(await screen.findByRole("button", { name: "Substitute" }));
+  await user.click(await screen.findByRole("button", { name: /swap for a different product/i }));
+  await screen.findByText("Choose a product…");
+  await user.selectOptions(screen.getAllByRole("combobox")[0], "12");
+  await user.selectOptions(await screen.findByDisplayValue("Choose a variation…"), "120");
+
+  const submit = (() => { const b = screen.getAllByRole("button", { name: "Substitute" }); return b[b.length - 1]; })();
+  await waitFor(() => expect(submit).toBeEnabled());
+  await user.click(submit);
+
+  await waitFor(() =>
+    expect(
+      calls.some(
+        (c) =>
+          c.method === "POST" &&
+          c.path === "/orders/lines/1/substitute" &&
+          (c.body as { variant_id?: number; qty?: number }).variant_id === 120 &&
+          (c.body as { qty?: number }).qty === 4,
+      ),
+    ).toBe(true),
+  );
+});
+
 const SHORT_LINE = {
   id: 7, order_id: 42, product_id: 9, variant_id: null, product_name: "Candle", variant_name: null, sku: null,
   ordered_qty: 3, allocated_qty: 0, shipped_qty: 0, short_shipped_qty: 0, unit_price: "5.00", currency: "GBP",

@@ -872,7 +872,7 @@ function OrderLineRow({
           <div className="mt-1">
             <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-semibold bg-blue-50 text-blue-700">
               <ArrowLeftIcon />
-              from {line.substituted_from.variant_name ?? "another variation"}
+              from {refLabel(line.substituted_from, line.product_name)}
             </span>
           </div>
         )}
@@ -886,11 +886,11 @@ function OrderLineRow({
                   }`}
                 >
                   {isFullySubstituted ? (
-                    <>Fully substituted → {sub.variant_name ?? "another variation"}</>
+                    <>Fully substituted → {refLabel(sub, line.product_name)}</>
                   ) : (
                     <>
                       <ArrowRightIcon />
-                      {sub.qty} → {sub.variant_name ?? "another variation"}
+                      {sub.qty} → {refLabel(sub, line.product_name)}
                     </>
                   )}
                 </span>
@@ -1008,6 +1008,37 @@ function CorrectShippedControl({ line }: { line: OrderLine }) {
   );
 }
 
+// Products grouped by product category (alphabetical, uncategorised last), then A–Z within
+// each — a flat catalogue-order list made picking the right one on a busy order slow.
+function groupProductsByCategory<P extends { name: string; product_category_name?: string | null }>(
+  products: P[] | undefined,
+) {
+  const groups = new Map<string, P[]>();
+  for (const p of products ?? []) {
+    const key = p.product_category_name ?? "";
+    const list = groups.get(key) ?? [];
+    list.push(p);
+    groups.set(key, list);
+  }
+  return Array.from(groups.keys())
+    .sort((a, b) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b)))
+    .map((key) => ({
+      label: key || "Uncategorised",
+      products: [...groups.get(key)!].sort((x, y) => x.name.localeCompare(y.name)),
+    }));
+}
+
+// How the other end of a substitution reads: just the variation for a same-product swap (as
+// it always has), with the product name in front when the swap crossed products.
+function refLabel(
+  ref: { product_name: string | null; variant_name: string | null },
+  thisProductName: string | null,
+): string {
+  const crossProduct = ref.product_name != null && ref.product_name !== thisProductName;
+  const parts = [crossProduct ? ref.product_name : null, ref.variant_name].filter(Boolean);
+  return parts.length > 0 ? parts.join(" — ") : "another variation";
+}
+
 function SubstituteLineControl({ line }: { line: OrderLine }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -1015,20 +1046,51 @@ function SubstituteLineControl({ line }: { line: OrderLine }) {
   const maxQty = line.ordered_qty - line.shipped_qty - line.short_shipped_qty;
   const [qty, setQty] = useState(maxQty);
   const [reason, setReason] = useState("");
+  // "variant" = another variation of this product (the original behaviour); "product" is the
+  // extra step for a customer who wants something else entirely, e.g. ceramic not slate.
+  const [mode, setMode] = useState<"variant" | "product">("variant");
+  const [otherProductId, setOtherProductId] = useState<number | "">("");
 
   const { data: siblingVariants } = useQuery({
     queryKey: ["products", line.product_id, "variants"],
     queryFn: () => productsApi.listVariants(line.product_id as number),
     enabled: open && line.product_id != null,
   });
-  const targets = (siblingVariants ?? []).filter(
+  const siblingTargets = (siblingVariants ?? []).filter(
     (v) => v.is_active && v.id !== line.variant_id,
   );
+
+  const { data: products } = useQuery({
+    queryKey: ["products"],
+    queryFn: productsApi.list,
+    enabled: open && mode === "product",
+  });
+  const groupedProducts = useMemo(() => groupProductsByCategory(products), [products]);
+  const { data: otherVariants } = useQuery({
+    queryKey: ["products", otherProductId, "variants"],
+    queryFn: () => productsApi.listVariants(otherProductId as number),
+    enabled: open && mode === "product" && typeof otherProductId === "number",
+  });
+  const otherTargets = (otherVariants ?? []).filter((v) => v.is_active);
+  // Once the product's variations have loaded, one must be chosen if it has any; a product
+  // with none is substituted as a whole.
+  const otherNeedsVariant = otherTargets.length > 0;
+  const canSubmit =
+    mode === "variant"
+      ? variantId !== ""
+      : otherProductId !== "" && otherVariants !== undefined && (!otherNeedsVariant || variantId !== "");
+
+  const switchMode = (next: "variant" | "product") => {
+    setMode(next);
+    setVariantId("");
+    setOtherProductId("");
+  };
 
   const substituteMutation = useMutation({
     mutationFn: () =>
       ordersApi.substituteLine(line.id, {
-        variant_id: variantId as number,
+        variant_id: variantId === "" ? null : variantId,
+        product_id: mode === "product" && variantId === "" ? (otherProductId as number) : null,
         qty,
         reason: reason || null,
       }),
@@ -1040,6 +1102,7 @@ function SubstituteLineControl({ line }: { line: OrderLine }) {
       setOpen(false);
       setVariantId("");
       setReason("");
+      switchMode("variant");
     },
   });
 
@@ -1060,9 +1123,10 @@ function SubstituteLineControl({ line }: { line: OrderLine }) {
             Substitute · {line.product_name ?? "Product"}
             {line.variant_name ? ` (${line.variant_name})` : ""}
           </div>
-          {targets.length === 0 ? (
-            <span className="text-slate-500">No other variations to substitute.</span>
-          ) : (
+          {mode === "variant" && siblingTargets.length === 0 && (
+            <span className="block text-slate-500">No other variations of this product.</span>
+          )}
+          {mode === "variant" && siblingTargets.length > 0 && (
             <>
               <label className="mb-1 block text-[11px] font-semibold text-slate-500">
                 Substitute for
@@ -1073,13 +1137,68 @@ function SubstituteLineControl({ line }: { line: OrderLine }) {
                 onChange={(e) => setVariantId(e.target.value ? Number(e.target.value) : "")}
               >
                 <option value="">Choose a variation…</option>
-                {targets.map((v) => (
+                {siblingTargets.map((v) => (
                   <option key={v.id} value={v.id}>
                     {v.variant_name}
                   </option>
                 ))}
               </select>
-
+            </>
+          )}
+          {mode === "product" && (
+            <>
+              <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+                Substitute for a different product
+              </label>
+              <select
+                className="w-full rounded border border-slate-300 px-2 py-1.5 text-xs"
+                value={otherProductId}
+                onChange={(e) => {
+                  setOtherProductId(e.target.value ? Number(e.target.value) : "");
+                  setVariantId("");
+                }}
+              >
+                <option value="">Choose a product…</option>
+                {groupedProducts.map((group) => (
+                  <optgroup key={group.label} label={group.label}>
+                    {group.products
+                      .filter((p) => p.id !== line.product_id)
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                  </optgroup>
+                ))}
+              </select>
+              {otherNeedsVariant && (
+                <select
+                  className="mt-1.5 w-full rounded border border-slate-300 px-2 py-1.5 text-xs"
+                  value={variantId}
+                  onChange={(e) => setVariantId(e.target.value ? Number(e.target.value) : "")}
+                >
+                  <option value="">Choose a variation…</option>
+                  {otherTargets.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.variant_name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <p className="mt-1.5 text-[11px] text-slate-400">
+                The price on this line carries over; cost follows the new product.
+              </p>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={() => switchMode(mode === "variant" ? "product" : "variant")}
+            className="mt-2 block text-[11px] font-semibold text-blue-600"
+          >
+            {mode === "variant" ? "Or swap for a different product…" : "← Back to this product's variations"}
+          </button>
+          {(mode === "product" || siblingTargets.length > 0) && (
+            <>
               <label className="mb-1 mt-2 block text-[11px] font-semibold text-slate-500">
                 Quantity
               </label>
@@ -1135,7 +1254,7 @@ function SubstituteLineControl({ line }: { line: OrderLine }) {
               <div className="mt-3 flex gap-2">
                 <button
                   onClick={() => substituteMutation.mutate()}
-                  disabled={!variantId || substituteMutation.isPending}
+                  disabled={!canSubmit || substituteMutation.isPending}
                   className="flex-1 rounded bg-slate-900 px-2 py-1.5 font-semibold text-white disabled:opacity-50"
                 >
                   Substitute
@@ -1174,23 +1293,7 @@ function UnmappedLineResolver({ line }: { line: OrderLine }) {
     enabled: typeof productId === "number",
   });
 
-  // Grouped by product category (alphabetical, uncategorised last), then products A–Z within
-  // each — a flat catalogue-order list made picking the right one on a busy order slow.
-  const groupedProducts = useMemo(() => {
-    const groups = new Map<string, NonNullable<typeof products>>();
-    for (const p of products ?? []) {
-      const key = p.product_category_name ?? "";
-      const list = groups.get(key) ?? [];
-      list.push(p);
-      groups.set(key, list);
-    }
-    return Array.from(groups.keys())
-      .sort((a, b) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b)))
-      .map((key) => ({
-        label: key || "Uncategorised",
-        products: [...groups.get(key)!].sort((x, y) => x.name.localeCompare(y.name)),
-      }));
-  }, [products]);
+  const groupedProducts = useMemo(() => groupProductsByCategory(products), [products]);
 
   const onResolved = () => {
     queryClient.invalidateQueries({ queryKey: ["orders", line.order_id] });

@@ -82,7 +82,10 @@ class CreateProductAndMapRequest(BaseModel):
 
 
 class SubstituteLineRequest(BaseModel):
-    variant_id: int
+    # Either a variation (its product is implied) or a variation-less product. A different
+    # product from the line's own is allowed — "customer wants ceramic, not slate".
+    variant_id: int | None = None
+    product_id: int | None = None
     qty: int
     reason: str | None = None
 
@@ -90,6 +93,7 @@ class SubstituteLineRequest(BaseModel):
 class SubstitutionRef(BaseModel):
     substitution_id: int
     line_id: int
+    product_name: str | None = None
     variant_name: str | None = None
     qty: int
     created_at: datetime

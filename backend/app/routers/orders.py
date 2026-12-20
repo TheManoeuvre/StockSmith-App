@@ -354,6 +354,7 @@ def _serialize_order(
         return SubstitutionRef(
             substitution_id=sub.id,
             line_id=other_line_id,
+            product_name=other.product.name if other and other.product else None,
             variant_name=other.variant.variant_name if other and other.variant else None,
             qty=sub.qty,
             created_at=sub.created_at,
@@ -900,7 +901,9 @@ async def substitute_line(
     line_id: int, payload: SubstituteLineRequest, session: AsyncSession = Depends(get_db)
 ) -> OrderRead:
     line = await _get_line(session, line_id)
-    new_line = await order_substitution.substitute_line(session, line, payload.variant_id, payload.qty, payload.reason)
+    new_line = await order_substitution.substitute_line(
+        session, line, payload.variant_id, payload.qty, payload.reason, product_id=payload.product_id
+    )
     await session.commit()
     return await _serialize_one(session, await _get_order_with_lines(session, new_line.order_id))
 
