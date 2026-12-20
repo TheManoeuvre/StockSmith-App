@@ -53,8 +53,10 @@ StockSmith ships an order itself when a sync sees the marketplace has shipped it
 
 - **It needs a box check** — the items use more than one parcel box. Open the order and confirm
   which box you used; that ships it.
-- **Nothing is allocated** — there wasn't stock for it when it synced. Allocate it, then click
-  **Ship**.
+- **Nothing is allocated** — there wasn't stock for it when it synced. Open the order and click
+  **Build and allocate** on each row that's short (see
+  [Recording builds and failures](builds-and-failures.md#building-for-an-order-from-the-order)),
+  or press **Allocate** if the stock is already on the shelf. Then click **Ship**.
 
 Either way, the sync won't fix it later on its own: it only looks at orders the marketplace has
 changed since the last sync.

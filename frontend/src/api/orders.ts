@@ -12,6 +12,17 @@ import type {
   ReplacementParcelReason,
 } from "./types";
 
+/** What "Build and allocate" suggests for one order line. */
+export interface LineBuildPreview {
+  shortfall: number;
+  free_stock: number;
+  /** Units to build: the shortfall less what is already free on the shelf. */
+  suggested_qty: number;
+  can_build: boolean;
+  /** Why it can't be built (no recipe, a bundle, a disabled variation). */
+  reason: string | null;
+}
+
 export type ReturnDisposition = "scrap" | "return_to_stock";
 
 export interface CancellationKittingMaterial {
@@ -142,6 +153,9 @@ export const ordersApi = {
   updateLineQty: (lineId: number, orderedQty: number) =>
     api.patch<Order>(`/orders/lines/${lineId}`, { ordered_qty: orderedQty }),
   unassignLine: (lineId: number, qty: number) => api.post<Order>(`/orders/lines/${lineId}/unassign`, { qty }),
+  buildPreview: (lineId: number) => api.get<LineBuildPreview>(`/orders/lines/${lineId}/build-preview`),
+  buildAndAllocate: (lineId: number, input: { qty_built: number; qty_failed: number; notes?: string | null }) =>
+    api.post<Order>(`/orders/lines/${lineId}/build-and-allocate`, input),
   correctShipped: (lineId: number, qty: number) =>
     api.post<Order>(`/orders/lines/${lineId}/correct-shipped`, { qty }),
   mapSku: (lineId: number, input: { product_id?: number | null; variant_id?: number | null }) =>

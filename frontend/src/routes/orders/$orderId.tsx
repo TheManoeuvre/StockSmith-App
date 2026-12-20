@@ -20,6 +20,7 @@ import {
   useManagedSave,
 } from "../../hooks/useDirtyRegistry";
 import { CancelOrderDialog } from "../../components/orders/CancelOrderDialog";
+import { BuildAndAllocateDialog } from "../../components/orders/BuildAndAllocateDialog";
 import { OrderBoxCheckSection } from "../../components/orders/OrderBoxCheckSection";
 import { OrderKittingSection } from "../../components/orders/OrderKittingSection";
 import { OrderReplacementParcelsSection } from "../../components/orders/OrderReplacementParcelsSection";
@@ -421,6 +422,10 @@ function OrderDetail() {
                     key={line.id}
                     line={line}
                     currency={order.currency}
+                    canBuild={
+                      (order.status === "pending" || order.status === "allocated") &&
+                      !order.pending_marketplace_cancellation
+                    }
                     onUnassign={(qty) =>
                       unassignMutation.mutate({ lineId: line.id, qty })
                     }
@@ -749,13 +754,22 @@ function PlusIcon() {
 function OrderLineRow({
   line,
   currency,
+  canBuild,
   onUnassign,
 }: {
   line: OrderLine;
   currency: string | null;
+  /** The order is open and not held for a marketplace cancellation. */
+  canBuild: boolean;
   onUnassign: (qty: number) => void;
 }) {
   const queryClient = useQueryClient();
+  const [buildOpen, setBuildOpen] = useState(false);
+  const needsStock =
+    canBuild &&
+    !line.needs_mapping &&
+    line.product_id != null &&
+    line.ordered_qty - line.allocated_qty - line.short_shipped_qty > 0;
   const unassignable = line.allocated_qty - line.shipped_qty;
   const substitutable =
     line.product_id != null && line.ordered_qty - line.shipped_qty - line.short_shipped_qty > 0;
@@ -893,6 +907,7 @@ function OrderLineRow({
           </div>
         )}
         <ErrorBanner error={undoMutation.error} />
+        {buildOpen && <BuildAndAllocateDialog line={line} onClose={() => setBuildOpen(false)} />}
       </td>
       <td className="p-2">{isFullySubstituted ? dash : line.ordered_qty}</td>
       <td className="p-2">{isFullySubstituted ? dash : line.allocated_qty}</td>
@@ -920,6 +935,14 @@ function OrderLineRow({
               className="rounded border border-slate-300 px-2 py-1 text-xs"
             >
               Unassign
+            </button>
+          )}
+          {needsStock && (
+            <button
+              onClick={() => setBuildOpen(true)}
+              className="rounded border border-blue-300 px-2 py-1 text-xs text-blue-700 hover:bg-blue-50"
+            >
+              Build and allocate
             </button>
           )}
           {line.shipped_qty > 0 && <CorrectShippedControl line={line} />}

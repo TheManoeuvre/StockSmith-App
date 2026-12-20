@@ -30,6 +30,8 @@ async def create_build(
     failed_consumption: dict[int, bool] | None = None,
     substitutions: dict[int, int] | None = None,
     failed_units: dict[int, Decimal] | None = None,
+    auto_allocate: bool = True,
+    commit: bool = True,
 ) -> Build:
     """Records a build event: qty_built units successfully produced, plus qty_failed
     units attempted but not (e.g. a print that failed partway).
@@ -54,6 +56,11 @@ async def create_build(
     consumption, plus a MaterialSubstituteUsage row so the swap is traceable later.
     failed_consumption stays keyed by the ORIGINAL material id — it's a per-line decision
     ("did the failed print reach the filament?"), whichever spool that turned out to be.
+
+    auto_allocate=False skips the FIFO grant to the oldest open order lines, and commit=False
+    leaves the transaction open: both exist for services/order_line_build.py, which builds
+    FOR one specific order line and so must allocate to that line itself, in the same
+    transaction, rather than let older orders take the new stock first.
     """
     if qty_built < 0 or qty_failed < 0:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="qty_built/qty_failed cannot be negative")
@@ -282,9 +289,12 @@ async def create_build(
             source_build_id=build.id,
         )
 
-    if qty_built > 0:
+    if qty_built > 0 and auto_allocate:
         await auto_allocate_after_build(session, product_id, variant_id, source=f"build#{build.id}")
 
-    await session.commit()
-    await session.refresh(build)
+    if commit:
+        await session.commit()
+        await session.refresh(build)
+    else:
+        await session.flush()
     return build
