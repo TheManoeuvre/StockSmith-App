@@ -112,11 +112,12 @@ export function NewPurchaseLineEditor({
                     // The step base is `min`: offsetting it by the current remainder makes the
                     // arrows move by the typical reorder qty from whatever was typed (1020 →
                     // 2020), rather than snapping to a multiple. Typing stays free-form.
-                    min={stepFor ? String(stepBase) : undefined}
+                    min={stepFor ? String(stepBase) : "0"}
                     value={line.qty}
+                    // A purchase can't order a negative quantity, so a typed "-" is clamped to 0.
                     onChange={(e) =>
                       updateLine(i, {
-                        qty: stepFor && Number(e.target.value) < 0 ? "0" : e.target.value,
+                        qty: Number(e.target.value) < 0 ? "0" : e.target.value,
                       })
                     }
                     onBlur={(e) =>

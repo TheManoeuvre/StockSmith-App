@@ -2,7 +2,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.purchase import PurchaseStatus
 
@@ -13,7 +13,7 @@ class PurchaseLineInput(BaseModel):
     # survive an edit now that receipts hang off it.
     id: int | None = None
     material_id: int
-    qty: Decimal
+    qty: Decimal = Field(ge=0)
     total_cost: Decimal
     notes: str | None = None
 

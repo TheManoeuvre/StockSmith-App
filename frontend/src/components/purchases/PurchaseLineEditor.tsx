@@ -99,10 +99,10 @@ export function PurchaseLineEditor({
                     <input
                       className="w-16 rounded border border-slate-300 px-2 py-1"
                       step={wholeNumberStepFor(material?.unit)}
-                      min={locked ? persisted?.received_qty : undefined}
+                      min={locked ? persisted?.received_qty : "0"}
                       title={locked ? `${roundQty(persisted!.received_qty, material?.unit)} has already arrived on this line` : undefined}
                       value={line.qty}
-                      onChange={(e) => updateLine(i, { qty: e.target.value })}
+                      onChange={(e) => updateLine(i, { qty: Number(e.target.value) < 0 ? "0" : e.target.value })}
                       onBlur={(e) => updateLine(i, { qty: normalizeQtyForUnit(e.target.value, material?.unit) })}
                     />
                   </td>
