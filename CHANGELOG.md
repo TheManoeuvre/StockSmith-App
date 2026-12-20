@@ -27,6 +27,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Substitute an order line for a different product.** Substituting used to offer only other
+  variations of the same product. A new **Or swap for a different product…** step lets you move some
+  or all of a line onto another product, such as a customer who ordered slate coasters and asks for
+  ceramic. The line keeps its agreed price, cost follows the new product, and Undo works as before.
 - **Choose whether made-to-order products raise order alerts.** Made-to-order products hold no stock,
   so every order for one used to trigger an "Order awaiting product" alert. Those alerts now skip them
   by default; tick **Also alert for made-to-order products** under Settings → Notifications → Alert

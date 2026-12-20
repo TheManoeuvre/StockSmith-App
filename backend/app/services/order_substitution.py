@@ -6,31 +6,64 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.order import Order, OrderLine
 from app.models.order_substitution import OrderLineSubstitution
+from app.models.product import Product
 from app.models.variant import ProductVariant
 from app.services import allocation
 
-"""Order line substitution — "customer wants a different variant". Always a split (see
+"""Order line substitution — "customer wants something different". Always a split (see
 OrderLineSubstitution's own docstring): qty units move off an existing line onto a new
-one pointed at the replacement variant, and can be undone at any point before the
-substituted units ship. Restricted to sibling variants of the *same* product: the
-target picker in the UI only ever offers those, and this module enforces it too."""
+one pointed at the replacement, and can be undone at any point before the substituted
+units ship. The replacement is either another variation of the same product or a
+different product altogether (slate coasters -> ceramic coasters). Either way the new
+line keeps the original's unit price: the customer agreed a price, and a swap doesn't
+reprice it. Cost of goods follows the replacement, since that's what actually gets
+made and shipped."""
+
+
+async def _resolve_target(
+    session: AsyncSession, line: OrderLine, product_id: int | None, variant_id: int | None
+) -> tuple[int, int | None]:
+    """Work out (product_id, variant_id) for the replacement and validate it. A variation is
+    mandatory when the chosen product has active ones — a bare-product line would bypass
+    per-variant stock and BOMs — and optional (None) when it has none."""
+    if variant_id is not None:
+        variant = await session.get(ProductVariant, variant_id)
+        if variant is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Variant not found")
+        if product_id is not None and product_id != variant.product_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST, detail="Variation does not belong to the chosen product"
+            )
+        return variant.product_id, variant.id
+
+    if product_id is None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Choose a product or variation")
+    if await session.get(Product, product_id) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+    has_active_variants = await session.scalar(
+        select(func.count())
+        .select_from(ProductVariant)
+        .where(ProductVariant.product_id == product_id, ProductVariant.is_active.is_(True))
+    )
+    if has_active_variants:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Choose a variation of that product")
+    return product_id, None
 
 
 async def substitute_line(
-    session: AsyncSession, line: OrderLine, variant_id: int, qty: int, reason: str | None
+    session: AsyncSession,
+    line: OrderLine,
+    variant_id: int | None,
+    qty: int,
+    reason: str | None,
+    product_id: int | None = None,
 ) -> OrderLine:
     if line.product_id is None:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Line has no product to substitute")
 
-    variant = await session.get(ProductVariant, variant_id)
-    if variant is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Variant not found")
-    if variant.product_id != line.product_id:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="Substitution target must be a variant of the same product"
-        )
-    if variant_id == line.variant_id:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Line is already this variation")
+    target_product_id, target_variant_id = await _resolve_target(session, line, product_id, variant_id)
+    if target_product_id == line.product_id and target_variant_id == line.variant_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Line is already this product")
 
     available = line.ordered_qty - line.shipped_qty - line.short_shipped_qty
     if qty <= 0 or qty > available:
@@ -47,8 +80,8 @@ async def substitute_line(
 
     new_line = OrderLine(
         order_id=line.order_id,
-        product_id=line.product_id,
-        variant_id=variant_id,
+        product_id=target_product_id,
+        variant_id=target_variant_id,
         ordered_qty=qty,
         unit_price=line.unit_price,
         currency=line.currency,

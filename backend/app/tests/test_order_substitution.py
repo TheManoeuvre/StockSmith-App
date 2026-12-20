@@ -1,8 +1,8 @@
 """Order line substitution — always a split (see app.models.order_substitution), never a
 mutation of the original line or a delete. Covers: whole-line and partial (split)
 substitution, undo before/after shipping (undo deletes the emptied replacement line unless
-a later substitution was split from it), chained substitution + undo, and the
-same-product-only validation."""
+a later substitution was split from it), chained substitution + undo, substituting onto
+a different product, and target validation."""
 
 from decimal import Decimal
 
@@ -217,12 +217,14 @@ async def test_chained_substitution_undo_returns_only_remaining_qty(session):
     assert lines[red.id].substituted_from.line_id == lines[blue.id].id
 
 
-async def test_substitute_rejects_variant_from_a_different_product(session):
+async def test_substitute_onto_a_different_product_keeps_price_and_allocates_it(session):
     product, green, blue = await _product_with_variants(session, green_stock=10, blue_stock=10)
-    other_product = Product(name="Other", variant_attribute1_name="Color")
+    other_product = Product(name="Ceramic Tote", variant_attribute1_name="Color")
     session.add(other_product)
     await session.flush()
-    other_variant = ProductVariant(product_id=other_product.id, variant_name="Purple", attribute1_value="Purple", current_stock=5)
+    other_variant = ProductVariant(
+        product_id=other_product.id, variant_name="Purple", attribute1_value="Purple", current_stock=5
+    )
     session.add(other_variant)
     await session.commit()
 
@@ -232,12 +234,86 @@ async def test_substitute_rejects_variant_from_a_different_product(session):
     )
     original = order_read.lines[0]
 
+    result = await substitute_line(
+        original.id, SubstituteLineRequest(variant_id=other_variant.id, qty=2, reason="wanted ceramic"), session=session
+    )
+
+    lines = {l.variant_id: l for l in result.lines}
+    assert lines[green.id].ordered_qty == 1
+    new_line = lines[other_variant.id]
+    assert new_line.product_id == other_product.id
+    assert new_line.product_name == "Ceramic Tote"
+    assert new_line.ordered_qty == 2
+    assert new_line.allocated_qty == 2
+    assert new_line.unit_price == Decimal("10")  # the agreed price carries over
+    assert new_line.substituted_from.product_name == "Tote Bag"
+    assert lines[green.id].substituted_to[0].product_name == "Ceramic Tote"
+    assert (await session.get(ProductVariant, green.id)).allocated_qty == 1
+
+
+async def test_substitute_onto_a_product_without_variations(session):
+    product, green, blue = await _product_with_variants(session, green_stock=10, blue_stock=10)
+    plain = Product(name="Plain Mug", current_stock=5)
+    session.add(plain)
+    await session.commit()
+
+    order_read = await create_order(
+        OrderCreate(lines=[OrderLineInput(variant_id=green.id, ordered_qty=2, unit_price=Decimal("4"))]),
+        session=session,
+    )
+    result = await substitute_line(
+        order_read.lines[0].id, SubstituteLineRequest(product_id=plain.id, qty=2, reason=None), session=session
+    )
+
+    new_line = next(l for l in result.lines if l.product_id == plain.id)
+    assert new_line.variant_id is None
+    assert new_line.ordered_qty == 2
+
+
+async def test_substitute_requires_a_variation_when_the_product_has_them(session):
+    product, green, blue = await _product_with_variants(session, green_stock=10, blue_stock=10)
+    other_product = Product(name="Ceramic Tote", variant_attribute1_name="Color")
+    session.add(other_product)
+    await session.flush()
+    session.add(ProductVariant(product_id=other_product.id, variant_name="Purple", attribute1_value="Purple"))
+    await session.commit()
+
+    order_read = await create_order(
+        OrderCreate(lines=[OrderLineInput(variant_id=green.id, ordered_qty=3, unit_price=Decimal("10"))]),
+        session=session,
+    )
+
     from fastapi import HTTPException
     import pytest
 
     with pytest.raises(HTTPException) as exc_info:
         await substitute_line(
-            original.id, SubstituteLineRequest(variant_id=other_variant.id, qty=1, reason=None), session=session
+            order_read.lines[0].id,
+            SubstituteLineRequest(product_id=other_product.id, qty=1, reason=None),
+            session=session,
+        )
+    assert exc_info.value.status_code == 400
+
+
+async def test_substitute_rejects_variation_that_is_not_in_the_chosen_product(session):
+    product, green, blue = await _product_with_variants(session, green_stock=10, blue_stock=10)
+    other_product = Product(name="Other")
+    session.add(other_product)
+    await session.commit()
+
+    order_read = await create_order(
+        OrderCreate(lines=[OrderLineInput(variant_id=green.id, ordered_qty=3, unit_price=Decimal("10"))]),
+        session=session,
+    )
+
+    from fastapi import HTTPException
+    import pytest
+
+    with pytest.raises(HTTPException) as exc_info:
+        await substitute_line(
+            order_read.lines[0].id,
+            SubstituteLineRequest(product_id=other_product.id, variant_id=blue.id, qty=1, reason=None),
+            session=session,
         )
     assert exc_info.value.status_code == 400
 

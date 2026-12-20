@@ -1164,6 +1164,7 @@ export type OrderStatus = "pending" | "allocated" | "shipped" | "cancelled";
 export interface SubstitutionRef {
   substitution_id: number;
   line_id: number;
+  product_name: string | null;
   variant_name: string | null;
   qty: number;
   created_at: string;
