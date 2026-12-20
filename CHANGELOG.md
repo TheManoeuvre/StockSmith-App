@@ -27,6 +27,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Build and allocate from an order.** When an order is short of stock, each short row now has a
+  **Build and allocate** button. It records the build and reserves the new units for that row, in one
+  step, so an order the marketplace shows as shipped no longer means a trip to the product page and
+  back. The quantity is pre-filled with what's short; the order is not shipped for you.
 - **Choose whether made-to-order products raise order alerts.** Made-to-order products hold no stock,
   so every order for one used to trigger an "Order awaiting product" alert. Those alerts now skip them
   by default; tick **Also alert for made-to-order products** under Settings → Notifications → Alert

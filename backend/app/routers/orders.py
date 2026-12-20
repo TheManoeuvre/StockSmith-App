@@ -20,6 +20,8 @@ from app.models.variant import ProductVariant
 from app.schemas.kitting import OrderKittingOverrideLine, OrderKittingSummary
 from app.schemas.box_check import BoxCheckConfirm, BoxCheckPreview, BoxCheckRead
 from app.schemas.order import (
+    BuildAndAllocateRequest,
+    LineBuildPreview,
     CreateProductAndMapRequest,
     DeallocateRequest,
     MapSkuRequest,
@@ -40,7 +42,7 @@ from app.schemas.order_parcel import (
     ReplacementParcelUpdate,
 )
 from app.schemas.order_return import CancellationPreview, OrderCancelRequest
-from app.services import allocation, box_check, order_parcels, order_substitution, returns
+from app.services import allocation, box_check, order_line_build, order_parcels, order_substitution, returns
 from app.services.notification_alerts import resolve_order_cancellation_pending_alert
 from app.services.order_parcels import ReplacementCosts, get_replacement_costs_by_order
 from app.services.shipping_profiles import resolve_shipping_price_for_platform
@@ -858,6 +860,26 @@ async def unassign_line(
     line = await _get_line(session, line_id)
     await allocation.deallocate_line(session, line, payload.qty)
     await session.commit()
+    return await _serialize_one(session, await _get_order_with_lines(session, line.order_id))
+
+
+@router.get("/lines/{line_id}/build-preview", response_model=LineBuildPreview)
+async def build_preview(line_id: int, session: AsyncSession = Depends(get_db)) -> LineBuildPreview:
+    """What "Build and allocate" would suggest for this line: the shortfall, what's already
+    free on the shelf, and so how many units to build (shortfall minus free stock)."""
+    line = await _get_line(session, line_id)
+    p = await order_line_build.preview(session, line)
+    return LineBuildPreview(**p.__dict__)
+
+
+@router.post("/lines/{line_id}/build-and-allocate", response_model=OrderRead)
+async def build_and_allocate_line(
+    line_id: int, payload: BuildAndAllocateRequest, session: AsyncSession = Depends(get_db)
+) -> OrderRead:
+    """Builds the product and allocates it to this one line, in a single transaction. Does not
+    ship: see services/order_line_build.py."""
+    line = await _get_line(session, line_id)
+    await order_line_build.build_and_allocate(session, line, payload.qty_built, payload.qty_failed, payload.notes)
     return await _serialize_one(session, await _get_order_with_lines(session, line.order_id))
 
 

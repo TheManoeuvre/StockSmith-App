@@ -4,7 +4,7 @@ import {
   createMemoryHistory,
   createRouter,
 } from "@tanstack/react-router";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -90,7 +90,7 @@ const PROFILES = [
   },
 ];
 
-let extraRoutes: { method: "GET"; path: string | RegExp; respond: () => unknown }[] = [];
+let extraRoutes: { method: "GET" | "POST"; path: string | RegExp; respond: (body?: unknown) => unknown }[] = [];
 
 function routes(o: Record<string, unknown>) {
   return [
@@ -220,4 +220,67 @@ it("says where to pick a line from once locations exist, while units are still t
     ],
   });
   expect(await screen.findByText(/Pick from Workshop › Shelf \(\+1 more place\)/)).toBeInTheDocument();
+});
+
+const SHORT_LINE = {
+  id: 7, order_id: 42, product_id: 9, variant_id: null, product_name: "Candle", variant_name: null, sku: null,
+  ordered_qty: 3, allocated_qty: 0, shipped_qty: 0, short_shipped_qty: 0, unit_price: "5.00", currency: "GBP",
+  external_line_id: null, needs_mapping: false, cost_per_unit_snapshot: null, variation_text: null,
+  substituted_from: null, substituted_to: [],
+};
+
+it("offers Build and allocate on a short line, pre-filled with the shortfall less free stock", async () => {
+  const user = userEvent.setup();
+  extraRoutes = [
+    {
+      method: "GET",
+      path: "/orders/lines/7/build-preview",
+      respond: () => ({ shortfall: 3, free_stock: 1, suggested_qty: 2, can_build: true, reason: null }),
+    },
+    { method: "POST", path: "/orders/lines/7/build-and-allocate", respond: () => order() },
+  ];
+  await renderOrder({
+    sync_issue: "Etsy shows this order as shipped, but no units are allocated locally: check stock and allocate manually.",
+    lines: [SHORT_LINE],
+  });
+
+  await user.click(await screen.findByRole("button", { name: "Build and allocate" }));
+  const qty = await screen.findByLabelText("Qty to build");
+  await waitFor(() => expect(qty).toHaveValue(2));
+
+  await user.click(within(screen.getByRole("dialog", { name: "Build and allocate" })).getByRole("button", { name: "Build and allocate" }));
+  await waitFor(() =>
+    expect(
+      calls.some(
+        (c) =>
+          c.method === "POST" &&
+          c.path === "/orders/lines/7/build-and-allocate" &&
+          (c.body as { qty_built: number }).qty_built === 2,
+      ),
+    ).toBe(true),
+  );
+});
+
+it("blocks building when the product has no recipe", async () => {
+  const user = userEvent.setup();
+  extraRoutes = [
+    {
+      method: "GET",
+      path: "/orders/lines/7/build-preview",
+      respond: () => ({ shortfall: 3, free_stock: 0, suggested_qty: 3, can_build: false, reason: "This product has no recipe (BOM), so there is nothing to build from" }),
+    },
+  ];
+  await renderOrder({ lines: [SHORT_LINE] });
+
+  await user.click(await screen.findByRole("button", { name: "Build and allocate" }));
+  expect(await screen.findByText(/no recipe/)).toBeInTheDocument();
+  await waitFor(() =>
+    expect(within(screen.getByRole("dialog", { name: "Build and allocate" })).getByRole("button", { name: "Build and allocate" })).toBeDisabled(),
+  );
+});
+
+it("hides Build and allocate on a fully allocated line", async () => {
+  await renderOrder({ lines: [{ ...SHORT_LINE, allocated_qty: 3 }] });
+  await screen.findByText("Candle");
+  expect(screen.queryByRole("button", { name: "Build and allocate" })).not.toBeInTheDocument();
 });

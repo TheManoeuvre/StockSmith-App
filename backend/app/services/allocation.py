@@ -163,19 +163,40 @@ async def auto_allocate_after_build(
     for order_id in touched_order_ids:
         order = await session.get(Order, order_id)
         if order is not None:
-            await _recompute_order_status(session, order)
-            # Same one-box-per-parcel default allocate_order applies, and for the same
-            # reason: reconcile_order_kitting below turns whatever overrides exist right
-            # now into physical consumption, so an order that reaches ship time without
-            # one consumes a box PER UNIT. This path is how that happened in practice —
-            # a multi-unit order whose packaging BOM (or extra units) arrived after its
-            # last allocate_order, then got its stock from a build, shipped having
-            # consumed 3 boxes and 3 labels for a single parcel. Insert-only and keyed on
-            # "no existing override", so calling it here can't overwrite a genuinely
-            # multi-box quantity the user set by hand.
-            await auto_apply_multiunit_kitting_override(session, order)
-            await reconcile_order_kitting(session, order)
+            await _finish_allocation(session, order)
 
+
+async def _finish_allocation(session: AsyncSession, order: Order) -> None:
+    await _recompute_order_status(session, order)
+    # Same one-box-per-parcel default allocate_order applies, and for the same
+    # reason: reconcile_order_kitting below turns whatever overrides exist right
+    # now into physical consumption, so an order that reaches ship time without
+    # one consumes a box PER UNIT. This path is how that happened in practice —
+    # a multi-unit order whose packaging BOM (or extra units) arrived after its
+    # last allocate_order, then got its stock from a build, shipped having
+    # consumed 3 boxes and 3 labels for a single parcel. Insert-only and keyed on
+    # "no existing override", so calling it here can't overwrite a genuinely
+    # multi-box quantity the user set by hand.
+    await auto_apply_multiunit_kitting_override(session, order)
+    await reconcile_order_kitting(session, order)
+
+
+async def get_line_free_stock(session: AsyncSession, line: OrderLine) -> int:
+    """Units of this line's product/variant that are on the shelf and not yet spoken for."""
+    owner = await _get_stock_owner(session, line)
+    if owner is None:
+        return 0
+    return max(0, owner.current_stock - owner.allocated_qty)
+
+
+async def allocate_line(session: AsyncSession, line: OrderLine, source: str) -> int:
+    """Allocates free stock to this one line only (allocate_order does every line). Returns the
+    qty granted. Used by "build and allocate", where the person chose this row specifically."""
+    granted = await _allocate_line(session, line, source)
+    order = await session.get(Order, line.order_id)
+    if order is not None:
+        await _finish_allocation(session, order)
+    return granted
 
 
 async def deallocate_line(session: AsyncSession, line: OrderLine, qty: int) -> None:

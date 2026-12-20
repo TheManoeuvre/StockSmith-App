@@ -51,6 +51,20 @@ class DeallocateRequest(BaseModel):
     qty: int
 
 
+class BuildAndAllocateRequest(BaseModel):
+    qty_built: int = 0
+    qty_failed: int = 0
+    notes: str | None = None
+
+
+class LineBuildPreview(BaseModel):
+    shortfall: int
+    free_stock: int
+    suggested_qty: int
+    can_build: bool
+    reason: str | None = None
+
+
 class MapSkuRequest(BaseModel):
     product_id: int | None = None
     variant_id: int | None = None

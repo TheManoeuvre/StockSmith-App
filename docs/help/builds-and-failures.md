@@ -13,6 +13,24 @@ Enter **Qty built** and press **Record**. StockSmith:
 If you use [locations](locations.md#stock-that-follows-itself) and the product isn't kept in exactly
 one place, StockSmith asks where the finished units went.
 
+## Building for an order, from the order
+
+If an order is short of stock (for example, the marketplace shows it shipped but there was
+nothing to allocate when it synced), you don't need to leave it. Open the order and click
+**Build and allocate** on the row that's short.
+
+A box opens with **Qty to build** filled in: what the row is short by, less any units already free
+on the shelf. Change it if you made a different number, add **Qty failed** if some didn't come
+out, and confirm. StockSmith records the build exactly as above and reserves the new units for
+**that row only**, so an older order can't take them first.
+
+It doesn't ship the order. Once every row is allocated, click **Ship** yourself (you may be asked
+to confirm the parcel box first).
+
+The button doesn't appear for bundles, products with no recipe, or orders the marketplace has
+reported cancelled. Failed units use the usual defaults for which materials are consumed; for
+per-material control, record the build on the product's **Stock** tab instead.
+
 ## Failed units
 
 If some didn't come out right, enter **Qty failed** as well. That's the number of *products* that
