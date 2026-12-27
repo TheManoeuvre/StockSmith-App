@@ -1,0 +1,53 @@
+# Location top-ups (idea, not built)
+
+Research spike, 27 December 2026. Keep bulk stock in an overflow location and pull it into the
+workspace as it runs down. This reopens "capacity limits", which `plan-locations.md` left out.
+
+## The rule
+
+Set per item **and** location:
+
+| Setting | Blank coasters | Filament |
+|---|---|---|
+| Holds at most | 20 | 2 rolls (2,000 g) |
+| Top up when down to | 5 | 1 roll (1,000 g) |
+| Top up from | Overflow | Garage |
+
+- A material gets a **Can be split** yes/no setting.
+  - Yes (coaster blanks): move any quantity, up to the maximum. A box of 36 can feed a box of 20.
+  - No (filament spools): move only whole packs that fit.
+- Never move more than the source holds.
+- Locations can chain (workspace ← parts box ← overstock). Each step is the same rule.
+- A link can be automatic (moves itself) or manual (the user confirms).
+- Same item only. Turning materials into products stays with builds.
+
+## Telling the user
+
+- One daily notification for manual links: "5 items need topping up".
+- A list of suggested moves, visible at any time: item, from, to, amount.
+- Each row can be confirmed (amount editable) or skipped.
+- Skipping has a **Remind me again** checkbox, **ticked by default**. A suggestion is only ever
+  muted on purpose.
+
+## First step: rename "Typical reorder qty" to "Pack size"
+
+It already behaves as a pack size. Materials only. Touches:
+
+- Database column (needs a migration) and the API (`models/`, `schemas/`, `routers/materials.py`)
+- CSV import and export (`services/csv_io.py`). **Import must still accept the old
+  `typical_reorder_qty` header**, or importing an older file would blank every pack size.
+- Material merge (`services/material_merge.py`)
+- The material page label
+- New purchase line arrows, and suggested order quantities (`lib/reorder.ts`)
+- Tests for the above
+
+Leave old changelog entries and migrations as they are. No help page or seed data mentions it.
+
+A true **reorder quantity** (how much to buy) may be wanted later, as a separate field.
+
+## Still open
+
+- What brings back a muted row? Proposed: the suggested move grows, or the source runs low.
+- Can one location feed two places, or is it always a straight line? Assumed straight.
+- Do finished products need this? If so, assumed they can always be split.
+- A setup where a whole pack can never fit (holds 1 roll, tops up at half) needs a warning.
