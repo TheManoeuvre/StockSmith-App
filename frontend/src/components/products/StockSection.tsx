@@ -7,7 +7,7 @@ import { TakingFromSelect } from "../locations/TakingFromSelect";
 import { PutAwayModal, type PutAwayItem } from "../locations/PutAwayModal";
 import { buildsApi, productsApi, stockAdjustmentsApi } from "../../api/products";
 import { ordersApi } from "../../api/orders";
-import { buildTargetLabel } from "../../lib/personalisation";
+import { BuildTargetPicker } from "../orders/BuildTargetPicker";
 import { invalidateAfterLineChange } from "../orders/lineQueries";
 import { materialsApi } from "../../api/materials";
 import { materialSubstitutesApi } from "../../api/materialSubstitutes";
@@ -469,28 +469,16 @@ export function StockSection({
             </label>
           )}
           {personalisation !== "none" && (
-            <label className="flex flex-col gap-1">
-              <span className="text-sm">Build for</span>
-              <select
-                required={personalisation === "required"}
-                className="max-w-md rounded border border-slate-300 px-2 py-1"
-                value={buildTarget?.line_id ?? ""}
-                onChange={(e) => setBuildField("orderLineId", e.target.value === "" ? "" : Number(e.target.value))}
-              >
-                {personalisation === "required" ? (
-                  <option value="" disabled>
-                    {buildTargets && buildTargets.length === 0 ? "No orders waiting" : "Select order…"}
-                  </option>
-                ) : (
-                  <option value="">Not personalised (stock)</option>
-                )}
-                {buildTargets?.map((t) => (
-                  <option key={t.line_id} value={t.line_id}>
-                    {buildTargetLabel(t)}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <BuildTargetPicker
+              label="Build for"
+              targets={buildTargets ?? []}
+              value={buildTarget?.line_id ?? ""}
+              onChange={(next) => setBuildField("orderLineId", next)}
+              noneLabel={personalisation === "optional" ? "Not personalised (stock)" : undefined}
+              emptyText={
+                buildVariantId === "" ? "Pick a variant first" : buildTargets ? "No orders waiting" : "Loading…"
+              }
+            />
           )}
           <label className="flex flex-col gap-1">
             <span className="text-sm">Qty built</span>

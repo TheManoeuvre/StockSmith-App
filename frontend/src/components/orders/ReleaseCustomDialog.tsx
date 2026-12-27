@@ -2,9 +2,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ordersApi } from "../../api/orders";
 import type { OrderLine } from "../../api/types";
-import { buildTargetLabel } from "../../lib/personalisation";
 import { ErrorBanner } from "../common/ErrorBanner";
 import { Modal } from "../common/Modal";
+import { BuildTargetPicker } from "./BuildTargetPicker";
 import { invalidateAfterLineChange } from "./lineQueries";
 
 type Action = "move" | "stock" | "write_off";
@@ -86,21 +86,7 @@ export function ReleaseCustomDialog({ line, onClose }: { line: OrderLine; onClos
           others.length === 0,
         )}
         {action === "move" && (
-          <select
-            aria-label="Order to move to"
-            className="rounded border border-slate-300 px-2 py-1"
-            value={targetId}
-            onChange={(e) => setTargetId(Number(e.target.value))}
-          >
-            <option value="" disabled>
-              Select order…
-            </option>
-            {others.map((t) => (
-              <option key={t.line_id} value={t.line_id}>
-                {buildTargetLabel(t)}
-              </option>
-            ))}
-          </select>
+          <BuildTargetPicker label="Order to move to" targets={others} value={targetId} onChange={setTargetId} />
         )}
         {line.personalisation !== "required" &&
           option("stock", "Return to blank stock", "Only if it hasn't actually been personalised.")}

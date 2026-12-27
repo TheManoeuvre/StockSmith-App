@@ -47,6 +47,10 @@ text). A Required product's rows always need their own unit.
 
 A row that needs its own unit is never filled from blank stock automatically.
 
+Photos a buyer uploaded show as thumbnails on the order row and in the **Build for** list; click one
+on the order to open it. They load from the marketplace's link, so they need an internet
+connection. A file that isn't a picture shows as **file 1**.
+
 - **Build for it.** Under **Record a build**, choose the order in **Build for**. The new units go
   to that order only. Required products must pick one. **Build and allocate** on the order row
   does the same.

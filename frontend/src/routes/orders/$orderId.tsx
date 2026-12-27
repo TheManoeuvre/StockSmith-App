@@ -6,7 +6,8 @@ import { productsApi } from "../../api/products";
 import type { Order, OrderLine } from "../../api/types";
 import { Badge } from "../../components/common/Badge";
 import { CopyButton } from "../../components/common/CopyButton";
-import { decodeHtmlEntities, splitPersonalization } from "../../lib/personalization";
+import { decodeHtmlEntities } from "../../lib/personalization";
+import { PersonalisationText } from "../../components/orders/PersonalisationText";
 import { needsCustomUnit } from "../../lib/personalisation";
 import { PersonaliseDialog } from "../../components/orders/PersonaliseDialog";
 import { ReleaseCustomDialog } from "../../components/orders/ReleaseCustomDialog";
@@ -853,24 +854,7 @@ function OrderLineRow({
         )}
         {line.variation_text && (
           <div className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-slate-500">
-            <span>
-              {splitPersonalization(line.variation_text).map((part, i) =>
-                part.kind === "url" ? (
-                  <a
-                    key={i}
-                    href={part.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    title={part.url}
-                    className="text-blue-600 underline"
-                  >
-                    file {part.index}
-                  </a>
-                ) : (
-                  <span key={i}>{part.text}</span>
-                ),
-              )}
-            </span>
+            <PersonalisationText text={line.variation_text} />
             {/* variation_text is stored as "Label: value"; only the value is pasteable. */}
             <CopyButton
               value={decodeHtmlEntities(line.variation_text).replace(/^[^:]*:\s*/, "")}
