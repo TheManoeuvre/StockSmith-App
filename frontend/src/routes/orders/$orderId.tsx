@@ -6,7 +6,7 @@ import { productsApi } from "../../api/products";
 import type { Order, OrderLine } from "../../api/types";
 import { Badge } from "../../components/common/Badge";
 import { CopyButton } from "../../components/common/CopyButton";
-import { decodeHtmlEntities } from "../../lib/personalization";
+import { copyableWords } from "../../lib/personalization";
 import { PersonalisationText } from "../../components/orders/PersonalisationText";
 import { needsCustomUnit } from "../../lib/personalisation";
 import { PersonaliseDialog } from "../../components/orders/PersonaliseDialog";
@@ -856,10 +856,9 @@ function OrderLineRow({
           <div className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-slate-500">
             <PersonalisationText text={line.variation_text} />
             {/* variation_text is stored as "Label: value"; only the value is pasteable. */}
-            <CopyButton
-              value={decodeHtmlEntities(line.variation_text).replace(/^[^:]*:\s*/, "")}
-              label="Copy personalization"
-            />
+            {copyableWords(line.variation_text) && (
+              <CopyButton value={copyableWords(line.variation_text)} label="Copy personalization" />
+            )}
           </div>
         )}
         {canBuild && !line.needs_mapping && line.personalisation === "optional" && !isFullySubstituted && (

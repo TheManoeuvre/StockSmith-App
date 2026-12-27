@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeHtmlEntities, splitPersonalization } from "./personalization";
+import { copyableWords, decodeHtmlEntities, splitPersonalization } from "./personalization";
 
 describe("decodeHtmlEntities", () => {
   it("decodes numeric and named entities", () => {
@@ -19,5 +19,15 @@ describe("splitPersonalization", () => {
   });
   it("returns plain text untouched", () => {
     expect(splitPersonalization("Text: Pippa&#39;s")).toEqual([{ kind: "text", text: "Text: Pippa's" }]);
+  });
+});
+
+describe("copyableWords", () => {
+  it("copies the buyer's words without the label or their photos", () => {
+    expect(copyableWords("Photo: https://x.test/1.jpg; Name: Pippa&#39;s")).toBe("Pippa's");
+  });
+
+  it("is empty when they sent only photos", () => {
+    expect(copyableWords("Photo: https://x.test/1.jpg; Photo: https://x.test/2.jpg")).toBe("");
   });
 });

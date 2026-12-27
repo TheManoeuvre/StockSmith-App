@@ -65,3 +65,9 @@ export function separateFiles(raw: string): { text: string; files: string[] } {
     });
   return { text: entries.filter(Boolean).join("; "), files };
 }
+
+/** What to paste into a design: the buyer's words without the first "Label:" or any uploaded
+ *  files. Empty when they sent only files. */
+export function copyableWords(raw: string): string {
+  return separateFiles(raw).text.replace(/^[^:]*:\s*/, "");
+}
