@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     # something else on a developer's machine.
     app_version: str = Field(default="dev", validation_alias="STOCKSMITH_APP_VERSION")
 
+    # Same variable app/__main__.py binds with.
+    port: int = 8000
+
     # All nullable — the app runs with zero Etsy connection at every stage until these
     # are set. etsy_client_id/secret come from a developer app registered at
     # developers.etsy.com; public_base_url is this backend's externally-reachable URL,

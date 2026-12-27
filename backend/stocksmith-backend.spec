@@ -39,6 +39,12 @@ datas = [
 if os.path.exists(".env.packaging"):
     datas.append((".env.packaging", "."))
 
+# The web UI that phones and tablets load from this backend (app/web.py). build.ps1 builds it
+# first; without it the packaged app would offer network access that shows nothing.
+if not os.path.exists("../frontend/dist/index.html"):
+    raise SystemExit("frontend/dist is missing: run `npm run build` in frontend/ first (build.ps1 does).")
+datas.append(("../frontend/dist", "web"))
+
 a = Analysis(
     ["app/__main__.py"],
     pathex=[],

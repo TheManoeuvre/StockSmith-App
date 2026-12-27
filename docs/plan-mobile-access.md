@@ -99,6 +99,10 @@ No page errors on the pages loaded. Saving data from a second device was not exe
 - The desktop "Save counts" sends every line, so a sheet left open on the PC could overwrite
   phone counts. Change it to send only the lines edited there.
 
+## Progress
+
+- ✅ Slice 1 (2026-12-27): built. Not yet tried on a real PC and iPhone.
+
 ## Onboarding and docs impact (when built)
 
 New setting (off by default, no seed needed), a help page for connecting a device, and an

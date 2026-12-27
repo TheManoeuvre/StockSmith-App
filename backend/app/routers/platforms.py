@@ -5,6 +5,7 @@ import logging
 import secrets
 import time
 from datetime import datetime, timezone
+from html import escape
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import FileResponse, HTMLResponse
@@ -304,6 +305,9 @@ def _map_trading_error(e: PlatformError) -> HTTPException:
 
 
 def _html(title: str, message: str) -> HTMLResponse:
+    # Escaped because `message` can carry text straight from the callback's query string, and this
+    # page shares an origin with the web UI, where a connected device keeps its password.
+    title, message = escape(title), escape(message)
     return HTMLResponse(
         f"<!doctype html><html><head><title>{title}</title></head>"
         f"<body style='font-family: sans-serif; padding: 2rem;'><h2>{title}</h2><p>{message}</p>"

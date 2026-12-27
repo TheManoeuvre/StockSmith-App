@@ -20,6 +20,15 @@ $BackendDir = $PSScriptRoot
 $DistExe = Join-Path $BackendDir "dist\stocksmith-backend.exe"
 $BinariesDir = Join-Path $BackendDir "..\frontend\src-tauri\binaries"
 
+Write-Host "Building the web UI the backend serves to phones and tablets..."
+Push-Location (Join-Path $BackendDir "..\frontend")
+try {
+    npm run build
+    if ($LASTEXITCODE -ne 0) { throw "Web UI build failed" }
+} finally {
+    Pop-Location
+}
+
 Write-Host "Building backend with PyInstaller..."
 Push-Location $BackendDir
 try {

@@ -12,6 +12,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Use StockSmith on a phone or tablet on your home network.** Turn on Settings → Connection →
+  Allow access from my network, restart, and scan the code with your device. Off by default. The
+  screens are not yet designed for small phones.
+
 ## [0.31.0] - 2026-12-20
 
 ### Changed

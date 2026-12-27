@@ -16,6 +16,7 @@ import { DefaultKittingBomSettings } from "../components/settings/DefaultKitting
 import { BackupSettings } from "../components/settings/BackupSettings";
 import { NotificationSettings } from "../components/settings/NotificationSettings";
 import { ConnectionSettings } from "../components/settings/ConnectionSettings";
+import { NetworkAccessSettings } from "../components/settings/NetworkAccessSettings";
 import { AboutSettings } from "../components/settings/AboutSettings";
 import { useAppUpdate } from "../hooks/useAppUpdate";
 import { SettingsNav, type SettingsNavGroup } from "../components/settings/SettingsNav";
@@ -158,10 +159,21 @@ function Settings() {
           {activePage === "labels" && <LabelSettings />}
           {activePage === "backup-restore" && <BackupSettings />}
           {activePage === "notifications" && <NotificationSettings />}
-          {activePage === "connection" && <ConnectionSettings />}
+          {activePage === "connection" && <ConnectionPage />}
           {activePage === "about" && <AboutSettings />}
         </div>
       </div>
+    </div>
+  );
+}
+
+function ConnectionPage() {
+  // ConnectionSettings holds its own copy of the password, so it is remounted when that changes.
+  const [passwordVersion, setPasswordVersion] = useState(0);
+  return (
+    <div className="flex flex-col gap-4">
+      <NetworkAccessSettings onPasswordChanged={() => setPasswordVersion((v) => v + 1)} />
+      <ConnectionSettings key={passwordVersion} />
     </div>
   );
 }

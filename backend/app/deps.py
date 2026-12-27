@@ -16,7 +16,7 @@ async def get_db() -> AsyncIterator[AsyncSession]:
 async def require_host(request: Request) -> None:
     """Allow only requests originating on the machine that runs the backend.
 
-    Restore is host-only for a mechanical reason, not a policy one. Applying a restore requires
+    Also guards the password handover and network access settings. Restore is host-only for a mechanical reason, not a policy one. Applying a restore requires
     the backend process to stop and come back (see bootstrap._maybe_apply_staged_restore), and
     only the Tauri shell on the host can restart its own sidecar — the shell spawns it once at
     startup and never respawns it. A thin client that triggered a restore would kill the backend
@@ -31,7 +31,7 @@ async def require_host(request: Request) -> None:
     if host not in ("127.0.0.1", "::1", "localhost"):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Restore can only be run on the computer that hosts StockSmith.",
+            detail="This can only be done on the computer that hosts StockSmith.",
         )
 
 

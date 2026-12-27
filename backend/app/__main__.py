@@ -26,11 +26,11 @@ def main() -> None:
     from app.main import app
 
     port = int(os.environ.get("PORT", "8000"))
-    # Loopback only. If this is ever opened up so other devices on the Tailscale network can
-    # reach the host directly, note that app/deps.py's require_host becomes load-bearing at that
-    # moment — it is what keeps a thin client from triggering a restore that would kill the
-    # backend with nothing able to restart it.
-    uvicorn.run(app, host="127.0.0.1", port=port)
+    # Loopback only unless the user has turned on network access in Settings. Anything that must
+    # stay on this computer is guarded by app/deps.py's require_host.
+    from app.services.network_access import bind_host
+
+    uvicorn.run(app, host=bind_host(), port=port)
 
 
 if __name__ == "__main__":

@@ -65,11 +65,16 @@ Everything the app stores lives under `%LOCALAPPDATA%\StockSmith\`:
 Back this folder up if you want to preserve your data; delete it to reset the app to a
 fresh, empty state (a new one is created automatically on the next launch).
 
+### Phone and tablet access
+
+Off by default. Settings → Connection lets another device on the same network open StockSmith in
+its browser — see [the help page](docs/help/phone-and-tablet.md).
+
 ### Known limitation: Etsy/eBay platform integrations
 
 The Etsy/eBay OAuth connection flow currently assumes the backend is reachable at a
 stable, externally-resolvable URL (it was originally designed for a Tailscale-based
-networked setup). In the packaged local-only app, the backend only listens on
+networked setup). In the packaged app, the backend by default only listens on
 `127.0.0.1`, and whether Etsy/eBay's OAuth apps accept a loopback redirect URI needs to
 be verified against each platform's actual developer-console constraints. This is tracked
 as a follow-up, not a blocker for the base desktop app — inventory, products, orders, and

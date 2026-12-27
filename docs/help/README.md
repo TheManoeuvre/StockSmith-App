@@ -10,6 +10,7 @@ These pages are also built into the app: open **Help** at the bottom of the side
 - [Getting started](getting-started.md) — the order to set things up in, from an empty install.
 - [How StockSmith thinks](concepts.md) — materials, products, recipes (BOMs), builds, orders and
   the other ideas everything else is built on.
+- [Using StockSmith on a phone or tablet](phone-and-tablet.md) — connect over your home network.
 
 ## Stock
 
