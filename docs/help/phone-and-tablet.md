@@ -3,8 +3,8 @@
 You can open StockSmith in the browser on a phone or tablet while it keeps running on your
 computer. Your data stays on the computer.
 
-The screens are not yet designed for small phones: a tablet is comfortable, a phone works but
-needs sideways scrolling.
+A tablet is comfortable throughout. On a phone, [counting stock](#count-stock-on-your-phone) has its
+own screen; other pages still need sideways scrolling.
 
 ## Before you start
 
@@ -21,6 +21,18 @@ needs sideways scrolling.
 4. Open the camera on your phone or tablet, point it at the code, and tap the link.
 
 The code contains your password, so don't share a picture of it.
+
+## Count stock on your phone
+
+1. On the computer, open **Stock Take** and click **Start stock take**.
+2. On your phone, open **Stock Take** and tap it.
+3. Walk the shelves. Type what you find in the box beside each item. **Expected** is what
+   StockSmith thinks is there.
+4. Back on the computer, click **Review and approve**. Nothing changes your stock until then.
+
+Each count saves as you type, so you can lock your phone or stop halfway and carry on later.
+A box left empty means "not counted" and leaves that item alone; type **0** if there's none.
+If a count shows **Not saved**, check your Wi-Fi and tap **Try again**.
 
 ## If your device asks you to connect again
 

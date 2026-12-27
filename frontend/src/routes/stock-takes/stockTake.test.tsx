@@ -160,6 +160,19 @@ describe("count sheet", () => {
     expect(sent.lines[0].counted_qty).toBeNull();
   });
 
+  it("saves only the lines typed here, so counts made elsewhere are left alone", async () => {
+    const user = userEvent.setup();
+    setRoutes(baseRoutes(take([line(), line({ id: 2, name: "White Resin" })])));
+    await renderAt("/stock-takes/1");
+
+    await user.type(screen.getAllByRole("spinbutton")[1], "3");
+    await user.click(saveButton());
+
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    const sent = calls.find((c) => c.method === "PUT")!.body as { lines: { line_id: number }[] };
+    expect(sent.lines.map((l) => l.line_id)).toEqual([2]);
+  });
+
   it("blocks approving while counts are unsaved", async () => {
     const user = userEvent.setup();
     await renderAt("/stock-takes/1");
@@ -492,5 +505,50 @@ describe("grouping", () => {
     // Collapsing is what makes a two-hundred-line sheet workable one shelf at a time.
     expect(screen.queryByText("Slate Coaster — Round")).not.toBeInTheDocument();
     expect(screen.getByText("Grey Resin")).toBeInTheDocument();
+  });
+});
+
+describe("count screen on a phone", () => {
+  const counted = take([line({ counted_qty: "8.0000", status: "counted" })]);
+
+  beforeEach(() => {
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes("max-width"),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    setRoutes([
+      ...baseRoutes(),
+      { method: "PATCH" as const, path: "/stock-takes/1/lines/1", respond: () => counted },
+    ]);
+    return () => {
+      delete (window as { matchMedia?: unknown }).matchMedia;
+    };
+  });
+
+  it("saves each count by itself, without a Save button", async () => {
+    const user = userEvent.setup();
+    await renderAt("/stock-takes/1");
+
+    expect(screen.queryByRole("button", { name: "Save counts" })).not.toBeInTheDocument();
+    expect(screen.getByText(/Expected 10/)).toBeInTheDocument();
+    await user.type(screen.getByRole("spinbutton", { name: "Counted: Grey Resin" }), "8");
+    await user.tab();
+
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ counted_qty: "8", notes: null }));
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+    expect(screen.getByText("1 of 1")).toBeInTheDocument();
+  });
+
+  it("offers to try again when a count can't be saved", async () => {
+    const user = userEvent.setup();
+    setRoutes(baseRoutes()); // no PATCH route, so the save fails
+    await renderAt("/stock-takes/1");
+
+    await user.type(screen.getByRole("spinbutton"), "8");
+    await user.tab();
+
+    expect(await screen.findByRole("button", { name: /Try again/ })).toBeInTheDocument();
+    expect(screen.getByRole("spinbutton")).toHaveValue(8);
   });
 });

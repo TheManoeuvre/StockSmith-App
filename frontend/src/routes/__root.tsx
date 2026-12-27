@@ -262,7 +262,7 @@ function RootChrome() {
   ];
 
   return (
-    <div className="flex h-screen overflow-hidden bg-slate-50 text-slate-900">
+    <div className="flex h-dvh overflow-hidden bg-slate-50 text-slate-900">
       {/* Collapses to an icon rail below the lg breakpoint to give the page more room; the labels
           come back as hover/focus tooltips (NavTip). The window's minWidth (820 = this 52px rail +
           the 768px slide-over) keeps the rail visible beside an open DetailPanel, and its minHeight

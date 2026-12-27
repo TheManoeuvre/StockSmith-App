@@ -104,6 +104,9 @@ No page errors on the pages loaded. Saving data from a second device was not exe
 - ✅ Slice 1 (2026-12-27): built. Not yet tried on a real PC and iPhone.
 - ✅ StockSmith Dev edition (2026-12-27): test builds install beside the real app, cut off from
   stores, so later slices can be tried on a copy of real data.
+- ✅ Slice 1 confirmed on a real PC and iPhone (2026-12-27).
+- ✅ Slice 2: phone count screen, saving each count as typed; the desktop sheet now saves only
+  the lines edited there.
 
 ## Onboarding and docs impact (when built)
 
