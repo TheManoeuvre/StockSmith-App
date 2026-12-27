@@ -1,3 +1,4 @@
+import { PutAwayModal, type PutAwayItem } from "../../components/locations/PutAwayModal";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { StoredInSection } from "../../components/locations/StoredInSection";
 import { LayersIcon, ProductImage } from "../../components/products/ProductImage";
@@ -109,7 +110,8 @@ interface MaterialDetailsForm {
   productUrl: string;
   defaultSupplier: string;
   defaultSupplierId: number | null;
-  typicalReorderQty: string;
+  packSize: string;
+  canSplit: boolean;
   reorderThreshold: string;
   abcClass: ABCClass | null;
   stockTakeIntervalDays: string;
@@ -128,7 +130,8 @@ const EMPTY_MATERIAL_DETAILS: MaterialDetailsForm = {
   productUrl: "",
   defaultSupplier: "",
   defaultSupplierId: null,
-  typicalReorderQty: "",
+  packSize: "",
+  canSplit: true,
   reorderThreshold: "0",
   abcClass: null,
   stockTakeIntervalDays: "",
@@ -263,7 +266,8 @@ function MaterialDetail() {
             productUrl: material.product_url ?? "",
             defaultSupplier: material.default_supplier_name ?? "",
             defaultSupplierId: material.default_supplier_id,
-            typicalReorderQty: qtyInputValue(material.typical_reorder_qty, material.unit),
+            packSize: qtyInputValue(material.pack_size, material.unit),
+            canSplit: material.can_split ?? true,
             reorderThreshold: qtyInputValue(material.reorder_threshold, material.unit),
             abcClass: material.abc_class,
             stockTakeIntervalDays:
@@ -300,7 +304,8 @@ function MaterialDetail() {
     productUrl,
     defaultSupplier,
     defaultSupplierId,
-    typicalReorderQty,
+    packSize,
+    canSplit,
     reorderThreshold,
     abcClass,
     stockTakeIntervalDays,
@@ -328,7 +333,7 @@ function MaterialDetail() {
   const setDefaultSupplier = (v: string) => setField("defaultSupplier", v);
   const setDefaultSupplierId = (v: number | null) =>
     setField("defaultSupplierId", v);
-  const setTypicalReorderQty = (v: string) => setField("typicalReorderQty", v);
+  const setPackSize = (v: string) => setField("packSize", v);
   const setReorderThreshold = (v: string) => setField("reorderThreshold", v);
 
   const saveDetailsMutation = useMutation({
@@ -361,7 +366,8 @@ function MaterialDetail() {
         barcode: barcode || null,
         manufacturer_id: resolvedManufacturerId,
         default_supplier_id: resolvedSupplierId,
-        typical_reorder_qty: typicalReorderQty || null,
+        pack_size: packSize || null,
+        can_split: canSplit,
         product_url: productUrl || null,
         abc_class: abcClass,
         stock_take_interval_days:
@@ -413,11 +419,15 @@ function MaterialDetail() {
     adjustReason === OTHER_REASON ? adjustReasonOther.trim() : adjustReason;
   const canAdjust = adjustValue.trim() !== "" && effectiveReason !== "";
   const [takingFrom, setTakingFrom] = useState<number | null>(null);
+  const [putAway, setPutAway] = useState<PutAwayItem[] | null>(null);
 
   const adjustStockMutation = useMutation({
     mutationFn: () =>
       materialsApi.adjust(id, adjustMode, adjustValue, effectiveReason, takingFrom),
     onSuccess: () => {
+      // Stock added by hand is offered somewhere to go, like a delivery.
+      const added = Number(adjustValue) - (adjustMode === "set" ? Number(material?.current_qty ?? 0) : 0);
+      if (added > 0) setPutAway([{ ref: { material_id: id }, name: material?.name ?? "Material", qty: added }]);
       invalidateMaterial();
       queryClient.invalidateQueries({
         queryKey: ["materials", id, "stock-history"],
@@ -471,7 +481,8 @@ function MaterialDetail() {
     return (
       <DetailPanel title="Loading…" onClose={closePanel}>
         <p className="text-slate-500">Loading…</p>
-      </DetailPanel>
+        {putAway && <PutAwayModal title="Where did this go?" items={putAway} onClose={() => setPutAway(null)} />}
+    </DetailPanel>
     );
   }
 
@@ -914,15 +925,15 @@ function MaterialDetail() {
                       <span className="text-sm text-slate-400">{unit}</span>
                     </div>
                   </FieldRow>
-                  <FieldRow label="Typical reorder qty">
+                  <FieldRow label="Pack size">
                     <div className="flex items-center gap-2">
                       <input
                         className="w-28 rounded border border-slate-300 px-2 py-1"
                         step={wholeNumberStepFor(unit)}
-                        value={typicalReorderQty}
-                        onChange={(e) => setTypicalReorderQty(e.target.value)}
+                        value={packSize}
+                        onChange={(e) => setPackSize(e.target.value)}
                         onBlur={(e) =>
-                          setTypicalReorderQty(
+                          setPackSize(
                             e.target.value.trim() === ""
                               ? ""
                               : qtyInputValue(Number(e.target.value) || 0, unit),
@@ -931,6 +942,18 @@ function MaterialDetail() {
                       />
                       <span className="text-sm text-slate-400">{unit}</span>
                     </div>
+                  </FieldRow>
+                  <FieldRow label="Can be split">
+                    <label className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={canSplit}
+                        onChange={(e) => setField("canSplit", e.target.checked)}
+                      />
+                      <span className="text-slate-500">
+                        Top-ups can move part of a pack. Untick for things like filament spools.
+                      </span>
+                    </label>
                   </FieldRow>
                   {/* Read-only — the weighted-average cost only moves via purchases and
                       adjustments, never a direct edit here. */}

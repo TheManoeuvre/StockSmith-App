@@ -11,6 +11,16 @@ Grouped by feature area; within each group, roughly most-valuable first.
 
 ---
 
+## Personalised products
+
+### Personalisation recipes (materials used when personalising)
+
+**Problem:** Personalising a finished item (e.g. printing a name on a card holder) can use materials of its own, such as vinyl or ink, and can ruin a blank. The first version of personalisation deliberately tracks none of this, so those materials drift out of stock and are missing from the order's cost.
+
+**Ask:** An optional per-product "personalisation recipe" (materials and quantities), pre-filled and editable when personalising, that takes them out of stock, records any spoiled blank and adds the cost to the order line.
+
+---
+
 ## Platform sync reliability
 
 ### Crash-recovery watchdog for the tray

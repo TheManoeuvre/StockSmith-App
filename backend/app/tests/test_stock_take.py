@@ -18,7 +18,7 @@ from sqlalchemy import select
 from app.models.general_settings import GeneralSettings
 from app.models.material import Material, MaterialAdjustment, MaterialUnit
 from app.models.material_category import MaterialCategory
-from app.models.product import Product, ProductBundleItem, ProductMaterial
+from app.models.product import Personalisation, Product, ProductBundleItem, ProductMaterial
 from app.models.product_stock_event import ProductStockEvent, ProductStockEventType
 from app.models.stock_take import StockTake, StockTakeLine, StockTakeLineStatus, StockTakeStatus
 from app.models.variant import ProductVariant
@@ -715,7 +715,7 @@ async def test_made_to_order_products_are_not_offered_for_counting(session):
     from app.services.stock_takes import resolve_candidates
 
     held = Product(name="Held Product", sku="SKU-HELD", current_stock=0, allocated_qty=0)
-    to_order = Product(name="Bespoke Product", sku="SKU-MTO", made_to_order=True, current_stock=0, allocated_qty=0)
+    to_order = Product(name="Bespoke Product", sku="SKU-MTO", personalisation=Personalisation.required, current_stock=0, allocated_qty=0)
     session.add_all([held, to_order])
     await session.flush()
     session.add_all(

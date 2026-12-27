@@ -8,6 +8,15 @@ from app.models.abc_classification import ABCClass
 from app.models.base import Base, portable_enum
 
 
+class Personalisation(str, enum.Enum):
+    """none: built for stock. optional: stock, or built/personalised for one order line.
+    required: every unit is built for an order line, never held for sale."""
+
+    none = "none"
+    optional = "optional"
+    required = "required"
+
+
 class PricingMode(str, enum.Enum):
     """How a product's variants get their sale price:
     - product: every variant uses the product's own sale_price (today's behaviour).
@@ -110,7 +119,12 @@ class Product(Base):
     # Product-level, so every variant follows. A made-to-order product's variants are made
     # to order too; a shop that stocks some colourways and builds others on demand is a
     # different product, not a different variant.
-    made_to_order: Mapped[bool] = mapped_column(default=False, nullable=False)
+    personalisation: Mapped[Personalisation] = mapped_column(
+        portable_enum(Personalisation, name="product_personalisation"),
+        default=Personalisation.none,
+        server_default=Personalisation.none.value,
+        nullable=False,
+    )
     # Stock-take classification, mirroring Material's. NULL means "inherit", not "unset":
     # abc_class falls through to the product category's tier and then the shop-wide product
     # baseline, stock_take_interval_days to the resolved tier's cadence. Resolution order

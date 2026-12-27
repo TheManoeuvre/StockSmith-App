@@ -15,13 +15,48 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - **Use StockSmith on a phone or tablet on your home network.** Turn on Settings → Connection →
-  Allow access from my network, restart, and scan the code with your device. Off by default. A
+  Allow access from my network, restart, and scan the code with your device. Off by default.
   Phones and tablets show a home screen with the jobs designed for touch.
 - **Suggested stock takes.** Start a small count of what's due straight from your phone or tablet.
 - **Tablet counting.** Categories down the side, and in landscape a number pad and item details.
 - **Count stock from your phone.** An open stock take becomes a simple scrolling list on a
   phone, and each count saves as you type it.
 - **Restore from a file.** Pick a backup zip from anywhere on your computer.
+- **A daily top-up reminder** in your notification digest, and **Skip** on each suggested top-up,
+  with **Remind me again** ticked by default.
+- **Location limits and top-ups.** Say how much of an item a location holds and where to refill it
+  from, and the new **Top-ups** list on the Locations page shows what to move. Set it with **Set a
+  limit** in an item's Stored in section. Untick **Can be split** on materials that only move as whole
+  packs.
+- **Personalised products.** Set a product's Personalisation to None, Optional or Required. Record a
+  build lets you choose which order you're building for, showing the order number, platform and
+  buyer's text. Uploaded photos show as thumbnails on the order and in that list (click one to copy its link), and the copy button takes only the
+  buyer's words. Optional products can also be personalised from blank stock, and finished units can
+  be moved between orders.
+
+### Changed
+
+- **"Typical reorder qty" on a material is now called "Pack size".** It works as before and your
+  values are kept. In the materials CSV the column is now `pack_size`; files exported earlier still
+  import.
+- **"Made to order" is now "Personalisation: Required".** Existing made-to-order products are
+  switched over automatically. You now build them for a specific order.
+- A personalised order is no longer filled from blank stock automatically, and a personalised item
+  from a cancelled or returned order is written off instead of going back on sale.
+
+### Fixed
+
+- Etsy personalisation text is now picked up in the format Etsy's current documentation describes.
+
+### Fixed
+
+- **Listings no longer offer what's already promised to waiting orders.** An order that still had to
+  be made didn't reduce the quantity sent to Etsy and eBay, so materials for 10 with 8 orders waiting
+  could still be listed as 10. The materials and packaging those orders need are now taken off first,
+  including for other products that share them. "Max buildable" still shows what your materials could
+  make. Listings catch up as their products change or through the hourly background check; old orders you
+  have already sent but never marked shipped will lower quantities, so tidy those up.
+- You can no longer enter a negative quantity on a purchase line.
 
 ## [0.31.0] - 2026-12-20
 

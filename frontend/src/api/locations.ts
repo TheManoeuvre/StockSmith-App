@@ -109,6 +109,65 @@ export interface StoredIn {
   placements: StoredPlacement[];
 }
 
+export interface StockLimit {
+  id: number;
+  location_id: number;
+  location_path: string[];
+  max_qty: string;
+  top_up_at: string | null;
+  source_location_id: number | null;
+  source_path: string[] | null;
+  warning: string | null;
+}
+
+/** A suggested move. Confirming it is an ordinary move. */
+export interface TopUp {
+  material_id: number | null;
+  product_id: number | null;
+  variant_id: number | null;
+  name: string;
+  unit: string;
+  from_location_id: number;
+  from_path: string[];
+  to_location_id: number;
+  to_path: string[];
+  held: string;
+  max_qty: string;
+  qty: string;
+  /** Left out of the daily reminder; still listed. */
+  muted: "today" | "until_change" | null;
+}
+
+export interface ArrivalInput extends ItemRef {
+  qty: string;
+  build_id: number | null;
+  for_orders: string | null;
+}
+
+/** Where stock that has just arrived should go, waiting to be confirmed. */
+export interface Split {
+  material_id: number | null;
+  product_id: number | null;
+  variant_id: number | null;
+  name: string;
+  unit: string;
+  qty: string;
+  rows: { location_id: number | null; qty: string; kind: "awaiting" | "usual" | "overflow" }[];
+  /** False when it has already gone exactly where it should. */
+  ask: boolean;
+  unplaced_item: boolean;
+}
+
+export interface AwaitingSurplus {
+  material_id: number | null;
+  product_id: number | null;
+  variant_id: number | null;
+  name: string;
+  unit: string;
+  location_id: number;
+  qty: string;
+}
+
 export interface VariantStored {
   variant_id: number;
   variant_name: string;
@@ -146,6 +205,21 @@ function itemQuery(ref: ItemRef): string {
 }
 
 export const locationsApi = {
+  limits: (ref: ItemRef) => api.get<StockLimit[]>(`/placements/limits?${itemQuery(ref)}`),
+  setLimit: (
+    ref: ItemRef,
+    body: { location_id: number; max_qty: string; top_up_at: string | null; source_location_id: number | null },
+  ) => api.put<StockLimit>("/placements/limits", { ...ref, ...body }),
+  removeLimit: (id: number) => api.delete<void>(`/placements/limits/${id}`),
+  previewSplit: (items: ArrivalInput[]) => api.post<Split[]>("/placements/split/preview", { items }),
+  applySplit: (items: (ArrivalInput & { rows: { location_id: number; qty: string }[] })[]) =>
+    api.post<void>("/placements/split", { items }),
+  awaitingSurplus: () => api.get<AwaitingSurplus[]>("/placements/awaiting-surplus"),
+  skipTopUp: (ref: ItemRef, location_id: number, remind: boolean) =>
+    api.post<void>("/placements/top-ups/skip", { ...ref, location_id, remind }),
+  unskipTopUp: (ref: ItemRef, location_id: number) =>
+    api.post<void>("/placements/top-ups/unskip", { ...ref, location_id }),
+  topUps: () => api.get<TopUp[]>("/placements/top-ups"),
   tree: () => api.get<LocationTree>("/locations"),
   get: (id: number) => api.get<LocationDetail>(`/locations/${id}`),
   create: (body: { name: string; parent_id: number | null; notes?: string | null }) =>
@@ -184,4 +258,4 @@ export const locationsApi = {
 };
 
 /** Query keys touched by anything that places or moves stock, so every view refreshes together. */
-export const LOCATION_QUERY_KEYS = [["locations"], ["location"], ["stored-in"], ["location-summaries"]] as const;
+export const LOCATION_QUERY_KEYS = [["locations"], ["location"], ["stored-in"], ["location-summaries"], ["stock-limits"], ["top-ups"], ["awaiting-surplus"]] as const;

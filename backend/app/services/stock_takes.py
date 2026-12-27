@@ -35,7 +35,7 @@ from app.db import async_session_factory
 from app.models.material import LegacyMaterialCategory, Material, MaterialAdjustment, MaterialAdjustmentMode
 from app.models.location import StockPlacement
 from app.models.material_category import MaterialCategory
-from app.models.product import Product
+from app.models.product import Personalisation, Product
 from app.models.product_category import ProductCategory
 from app.models.product_stock_event import ProductStockEvent
 from app.models.purchase import MaterialPurchase, MaterialPurchaseReceipt
@@ -113,7 +113,7 @@ async def _product_candidates(session: AsyncSession, scope: StockTakeScope, due_
         .where(
             Product.is_active.is_(True),
             Product.is_bundle.is_(False),
-            Product.made_to_order.is_(False),
+            Product.personalisation != Personalisation.required,
         )
         .order_by(Product.name)
     )

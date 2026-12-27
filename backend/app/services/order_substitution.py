@@ -72,6 +72,12 @@ async def substitute_line(
             detail=f"Cannot substitute {qty}, only {available} not yet shipped",
         )
 
+    if line.custom_qty > 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This line has personalised units: reassign or unassign them first",
+        )
+
     order = await session.get(Order, line.order_id)
     if order is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
@@ -89,6 +95,7 @@ async def substitute_line(
         sku=None,
         needs_mapping=False,
         variation_text=line.variation_text,
+        personalised=line.personalised,
         external_listing_id=line.external_listing_id,
     )
     session.add(new_line)
@@ -119,6 +126,12 @@ async def undo_substitution(session: AsyncSession, substitution: OrderLineSubsti
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Cannot undo: some substituted units have already shipped",
+        )
+
+    if new_line.custom_qty > 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot undo: reassign or unassign the personalised units first",
         )
 
     if new_line.allocated_qty > 0:

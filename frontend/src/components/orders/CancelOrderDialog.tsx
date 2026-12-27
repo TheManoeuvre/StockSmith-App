@@ -5,6 +5,7 @@ import {
   type LineCancellationDecision,
   type ReturnDisposition,
 } from "../../api/orders";
+import { PutAwayModal, type PutAwayItem } from "../locations/PutAwayModal";
 import { ErrorBanner } from "../common/ErrorBanner";
 import { Modal } from "../common/Modal";
 import { displayQty } from "../../lib/format";
@@ -31,6 +32,7 @@ export function CancelOrderDialog({
     Record<number, LineCancellationDecision>
   >({});
   const [reason, setReason] = useState("");
+  const [putAway, setPutAway] = useState<PutAwayItem[] | null>(null);
 
   useEffect(() => {
     if (!preview) return;
@@ -76,9 +78,33 @@ export function CancelOrderDialog({
       queryClient.invalidateQueries({ queryKey: ["order-counts"] });
       queryClient.invalidateQueries({ queryKey: ["products"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard-summary"] });
-      onCancelled();
+      // Only what was already shipped comes back in; unshipped units never left stock.
+      const back: PutAwayItem[] = (preview?.lines ?? [])
+        .filter(
+          (l) =>
+            l.shipped_qty > 0 &&
+            l.product_id != null &&
+            decisions[l.order_line_id]?.product_disposition === "return_to_stock",
+        )
+        .map((l) => ({
+          ref: { product_id: l.product_id, variant_id: l.variant_id },
+          name: `${l.product_name ?? "Product"}${l.variant_name ? ` — ${l.variant_name}` : ""}`,
+          qty: l.shipped_qty,
+        }));
+      // Two lines of one product are one thing to put away.
+      const merged = new Map<string, PutAwayItem>();
+      for (const item of back) {
+        const key = `${item.ref.product_id}-${item.ref.variant_id}`;
+        merged.set(key, { ...item, qty: item.qty + (merged.get(key)?.qty ?? 0) });
+      }
+      if (merged.size > 0) setPutAway([...merged.values()]);
+      else onCancelled();
     },
   });
+
+  if (putAway) {
+    return <PutAwayModal title="Where did the returns go?" items={putAway} onClose={onCancelled} />;
+  }
 
   return (
     <Modal
@@ -122,7 +148,14 @@ export function CancelOrderDialog({
               {line.variant_name ? ` (${line.variant_name})` : ""}
             </p>
 
-            {line.pending_qty > 0 && (
+            {line.personalised && (
+              <p className="mt-2 text-sm text-slate-600">
+                Personalised: {line.pending_qty + line.shipped_qty} unit(s) will not go back on sale.
+                {line.pending_qty > 0 && " To use one for another order, move it with Unassign first."}
+              </p>
+            )}
+
+            {!line.personalised && line.pending_qty > 0 && (
               <div className="mt-2 text-sm">
                 <p className="text-slate-500">
                   {line.pending_qty} unit(s) reserved, not yet shipped
@@ -142,13 +175,15 @@ export function CancelOrderDialog({
                 <p className="text-slate-500">
                   {line.shipped_qty} unit(s) already shipped
                 </p>
-                <DispositionRadio
-                  name={`product-shipped-${line.order_line_id}`}
-                  value={decisions[line.order_line_id]?.product_disposition}
-                  onChange={(v) => setProductDisposition(line.order_line_id, v)}
-                  returnLabel="Return to stock (resellable, default)"
-                  scrapLabel="Scrap (damaged or unsellable, no stock credit)"
-                />
+                {!line.personalised && (
+                  <DispositionRadio
+                    name={`product-shipped-${line.order_line_id}`}
+                    value={decisions[line.order_line_id]?.product_disposition}
+                    onChange={(v) => setProductDisposition(line.order_line_id, v)}
+                    returnLabel="Return to stock (resellable, default)"
+                    scrapLabel="Scrap (damaged or unsellable, no stock credit)"
+                  />
+                )}
                 {line.kitting_materials.length > 0 && (
                   <div className="mt-2 rounded bg-slate-50 p-2">
                     <p className="text-xs text-slate-500">

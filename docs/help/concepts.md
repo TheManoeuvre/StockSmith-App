@@ -61,7 +61,9 @@ If some didn't come out right, record them as failed. Materials in categories ma
 failed builds" are taken out for those too, because a failed pour or print still uses them up. You can scrap only part of a failed run — see
 [Recording builds and failures](builds-and-failures.md).
 
-**Made to order** products are made after they're sold rather than kept in stock.
+**Personalised** products are made or finished for one order. A product set to **Required** is
+never held in stock; an **Optional** one is stocked blank and personalised when an order asks. See
+[Personalised products](builds-and-failures.md#personalised-products).
 
 ## Orders and allocation
 
@@ -71,6 +73,11 @@ short of stock, with a **Build now** shortcut.
 
 So a product has two numbers: what's on the shelf, and how much of that is already spoken for.
 What's left is what you can still sell.
+
+Orders still waiting to be made count too. The materials and packaging they need are set aside
+when StockSmith works out what can be sold, and what it sends to your stores, so you aren't offering
+the same materials twice. Cancelling or deleting such an order frees them again. **Max buildable**
+is not reduced: it is what your materials could make, including for the orders that are waiting.
 
 ## Kitting
 

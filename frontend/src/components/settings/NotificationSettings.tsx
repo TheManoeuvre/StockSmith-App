@@ -33,6 +33,7 @@ const ALERT_TYPE_ORDER: NotificationCategory[] = [
   "pending_order_threshold",
   "replacement_parcel_review",
   "order_cancellation_pending",
+  "top_ups_due",
   "backup_failed",
   "secondary_backup_unreachable",
 ];
@@ -55,6 +56,7 @@ const ALERT_TYPE_LABELS: Record<NotificationCategory, string> = {
   secondary_backup_unreachable: "Secondary backup location unreachable",
   daily_summary: "Order summary",
   stock_take_due: "Items due for counting",
+  top_ups_due: "Locations need topping up (once a day)",
 };
 
 const DELIVERY_MODE_OPTIONS: { value: NotificationDeliveryMode; label: string }[] = [
@@ -553,9 +555,9 @@ export function NotificationSettings() {
             onChange={(e) => setField("notifyMadeToOrderShortfalls", e.target.checked)}
           />
           <span>
-            Also alert for made-to-order products
+            Also alert for products that must be personalised
             <span className="block text-xs text-slate-500">
-              Made-to-order products hold no stock, so every order for one is short. Off by default:
+              They hold no stock, so every order for one is short. Off by default:
               the two order alerts above skip them.
             </span>
           </span>

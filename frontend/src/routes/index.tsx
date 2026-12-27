@@ -253,7 +253,7 @@ function Dashboard() {
 
   // Open the shared "New purchase" slideover pre-filled from a stockout alert: the supplier
   // (taken from the group, all rows in it share one) plus every at-risk material as a line.
-  // new.tsx computes the quantities from each material's typical reorder qty.
+  // new.tsx computes the quantities from each material's pack size.
   const openDraftPurchase = (rows: LowStockMaterial[]) =>
     navigate({
       to: "/purchases/new",

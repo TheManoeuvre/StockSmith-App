@@ -7,6 +7,7 @@ import { last, pathLabel } from "../../lib/locations";
 import { Badge } from "../common/Badge";
 import { ErrorBanner } from "../common/ErrorBanner";
 import { HelpLink } from "../help/HelpLink";
+import { LimitsList } from "./LimitsList";
 import { PlaceItemModal } from "./MoveModals";
 import { useInvalidateLocations, useLocationTree } from "./useLocations";
 
@@ -191,6 +192,8 @@ export function StoredInSection({
           </button>
         </p>
       )}
+
+      {!noLocationsYet && <LimitsList item={item} itemName={itemName} unit={stored.unit} rows={rows} />}
 
       <ErrorBanner error={makePrimary.error ?? reduce.error ?? unplace.error ?? askAgain.error} />
 

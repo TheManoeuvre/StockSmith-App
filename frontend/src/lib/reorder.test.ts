@@ -20,7 +20,7 @@ function mat(overrides: Partial<Material>): Material {
     reorder_threshold: "0",
     consumption_rate_per_week: null,
     on_order_qty: null,
-    typical_reorder_qty: null,
+    pack_size: null,
     ...overrides,
   } as Material;
 }
@@ -113,9 +113,9 @@ describe("reorderGranularity", () => {
 });
 
 describe("suggestReorderQty", () => {
-  it("uses typical_reorder_qty verbatim when the material has one", () => {
+  it("uses pack_size verbatim when the material has one", () => {
     expect(
-      suggestReorderQty(mat({ typical_reorder_qty: "2500", unit: "g" })),
+      suggestReorderQty(mat({ pack_size: "2500", unit: "g" })),
     ).toBe(2500);
   });
 
@@ -157,13 +157,13 @@ describe("suggestReorderQty", () => {
 });
 
 describe("qtyToClearWarning", () => {
-  it("orders the fewest typical-order steps that clear the warning weeks", () => {
+  it("orders the fewest packs that clear the warning weeks", () => {
     // rate 100/wk, cover 2 wk now, warning 6 wk, no lead → 4 wk short × 100 = 400 needed.
-    // Typical order 200 → ceil(400 / 200) = 2 steps → 400.
+    // Pack size 200 → ceil(400 / 200) = 2 steps → 400.
     expect(
       qtyToClearWarning(
         mat({
-          typical_reorder_qty: "200",
+          pack_size: "200",
           consumption_rate_per_week: "100",
           weeks_of_supply: "2",
           lead_time_days: 0,
@@ -179,7 +179,7 @@ describe("qtyToClearWarning", () => {
     expect(
       qtyToClearWarning(
         mat({
-          typical_reorder_qty: "200",
+          pack_size: "200",
           consumption_rate_per_week: "100",
           weeks_of_supply: "2",
           lead_time_days: 10,
@@ -189,7 +189,7 @@ describe("qtyToClearWarning", () => {
     ).toBe(600);
   });
 
-  it("falls back to suggestReorderQty when there is no typical order qty", () => {
+  it("falls back to suggestReorderQty when there is no pack size", () => {
     // threshold 1000, on hand 240 → suggestReorderQty rounds the 760 gap up to 800.
     expect(
       qtyToClearWarning(
@@ -199,12 +199,12 @@ describe("qtyToClearWarning", () => {
     ).toBe(800);
   });
 
-  it("tops up over the reorder floor in typical steps when there is no rate", () => {
+  it("tops up over the reorder floor in packs when there is no rate", () => {
     // No forecast: position 200, floor 1000 → 800 short → ceil(800 / 300) = 3 → 900.
     expect(
       qtyToClearWarning(
         mat({
-          typical_reorder_qty: "300",
+          pack_size: "300",
           reorder_threshold: "1000",
           current_qty: "200",
           allocated_qty: "0",
@@ -215,12 +215,12 @@ describe("qtyToClearWarning", () => {
     ).toBe(900);
   });
 
-  it("never suggests less than one typical order", () => {
+  it("never suggests less than one pack", () => {
     // Already well above the target — still order one step.
     expect(
       qtyToClearWarning(
         mat({
-          typical_reorder_qty: "300",
+          pack_size: "300",
           consumption_rate_per_week: "100",
           weeks_of_supply: "20",
           lead_time_days: 0,

@@ -3,6 +3,7 @@ import type {
   BoxCheck,
   BoxCheckConfirmInput,
   BoxCheckPreview,
+  ListingPlatform,
   ManualOrderChannel,
   Order,
   OrderKittingOverrideLine,
@@ -21,6 +22,19 @@ export interface LineBuildPreview {
   can_build: boolean;
   /** Why it can't be built (no recipe, a bundle, a disabled variation). */
   reason: string | null;
+  /** The line needs a unit of its own, so blank stock doesn't reduce what to build. */
+  custom: boolean;
+}
+
+/** An open order line waiting for a personalised unit. */
+export interface BuildTarget {
+  line_id: number;
+  order_id: number;
+  platform: ListingPlatform | null;
+  manual_channel: ManualOrderChannel | null;
+  external_order_id: string | null;
+  variation_text: string | null;
+  shortfall: number;
 }
 
 export type ReturnDisposition = "scrap" | "return_to_stock";
@@ -40,6 +54,7 @@ export interface CancellationLineOption {
   variant_name: string | null;
   pending_qty: number;
   shipped_qty: number;
+  personalised: boolean;
   default_product_disposition: ReturnDisposition;
   kitting_materials: CancellationKittingMaterial[];
   default_kitting_disposition: ReturnDisposition;
@@ -152,7 +167,17 @@ export const ordersApi = {
   allocate: (id: number) => api.post<Order>(`/orders/${id}/allocate`),
   updateLineQty: (lineId: number, orderedQty: number) =>
     api.patch<Order>(`/orders/lines/${lineId}`, { ordered_qty: orderedQty }),
-  unassignLine: (lineId: number, qty: number) => api.post<Order>(`/orders/lines/${lineId}/unassign`, { qty }),
+  unassignLine: (lineId: number, qty: number, backToStock = false) =>
+    api.post<Order>(`/orders/lines/${lineId}/unassign`, { qty, back_to_stock: backToStock }),
+  setPersonalised: (lineId: number, personalised: boolean) =>
+    api.patch<Order>(`/orders/lines/${lineId}/personalised`, { personalised }),
+  personalise: (lineId: number, qty: number) => api.post<Order>(`/orders/lines/${lineId}/personalise`, { qty }),
+  reassign: (lineId: number, targetLineId: number, qty: number) =>
+    api.post<Order>(`/orders/lines/${lineId}/reassign`, { target_line_id: targetLineId, qty }),
+  buildTargets: (productId: number, variantId: number | null) =>
+    api.get<BuildTarget[]>(
+      `/orders/build-targets/${productId}${variantId != null ? `?variant_id=${variantId}` : ""}`,
+    ),
   buildPreview: (lineId: number) => api.get<LineBuildPreview>(`/orders/lines/${lineId}/build-preview`),
   buildAndAllocate: (lineId: number, input: { qty_built: number; qty_failed: number; notes?: string | null }) =>
     api.post<Order>(`/orders/lines/${lineId}/build-and-allocate`, input),

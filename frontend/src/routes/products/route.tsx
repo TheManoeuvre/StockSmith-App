@@ -541,14 +541,18 @@ function ProductRow({
         >
           {p.name}
         </Link>
-        {(p.made_to_order || !p.is_active) && (
+        {(p.personalisation !== "none" || !p.is_active) && (
           <div className="mt-1 flex flex-wrap gap-1">
-            {p.made_to_order && (
+            {p.personalisation !== "none" && (
               <span
-                title="Built against an order, so it is never counted"
+                title={
+                  p.personalisation === "required"
+                    ? "Every unit is built for an order, so it is never counted"
+                    : "Can be personalised for an order"
+                }
                 className="whitespace-nowrap rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600"
               >
-                made to order
+                {p.personalisation === "required" ? "personalised" : "personalisable"}
               </span>
             )}
             {!p.is_active && (

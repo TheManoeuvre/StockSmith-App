@@ -133,6 +133,11 @@ function LocationsPage() {
         <HelpLink doc={PAGE_HELP.locations.doc} anchor={PAGE_HELP.locations.anchor} />
         <span className="flex-1" />
         {!isFirstRun && (
+          <Link to="/top-ups" className="rounded-md border border-slate-300 px-2.5 py-1.5 text-[12.5px] hover:bg-slate-50">
+            Top-ups
+          </Link>
+        )}
+        {!isFirstRun && (
           <form
             onSubmit={(e) => {
               e.preventDefault();

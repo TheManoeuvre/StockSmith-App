@@ -18,7 +18,7 @@ from app.schemas.order_return import (
     CancellationPreview,
     LineCancellationDecision,
 )
-from app.services import allocation, listing_push
+from app.services import allocation, demand, listing_push, personalisation
 from app.services.costing import recompute_material
 
 """Cancellation and return handling: the per-line scrap/return-to-stock workflow from
@@ -110,7 +110,8 @@ async def get_cancellation_preview(session: AsyncSession, order: Order) -> Cance
                 variant_name=variant_name,
                 pending_qty=pending_qty,
                 shipped_qty=shipped_qty,
-                default_product_disposition=ReturnDisposition.return_to_stock,
+                personalised=(custom := await personalisation.is_custom_line(session, line)),
+                default_product_disposition=ReturnDisposition.scrap if custom else ReturnDisposition.return_to_stock,
                 kitting_materials=kitting_materials,
                 default_kitting_disposition=ReturnDisposition.scrap,
             )
@@ -243,6 +244,9 @@ async def process_cancellation(
             )
 
         owner = await _get_stock_owner(session, line)
+        # A personalised item never goes back on sale, whatever disposition was sent.
+        custom = await personalisation.is_custom_line(session, line)
+        disposition = ReturnDisposition.scrap if custom else decision.product_disposition
 
         if pending_qty > 0:
             # Releasing the reservation is not optional — it's the baseline both
@@ -250,24 +254,28 @@ async def process_cancellation(
             # allocation.deallocate_line rather than reimplementing it; the extra
             # recompute/reconcile work it does per-call is redundant (order.status gets
             # overwritten below regardless) but harmless.
-            await allocation.deallocate_line(session, line, pending_qty)
-            if decision.product_disposition == ReturnDisposition.scrap:
+            # Releasing writes custom units off itself, so only the blank ones are left to scrap.
+            blank_qty = pending_qty - allocation.custom_units_released(line, pending_qty)
+            await allocation.deallocate_line(
+                session, line, pending_qty, reason=f"Order #{order.id} cancelled: personalised units written off"
+            )
+            if decision.product_disposition == ReturnDisposition.scrap and blank_qty:
                 await _adjust_product_stock(
-                    session, owner, line, -pending_qty, f"Order #{order.id} cancelled: unshipped units scrapped"
+                    session, owner, line, -blank_qty, f"Order #{order.id} cancelled: unshipped units scrapped"
                 )
             session.add(
                 OrderLineReturn(
                     order_line_id=line.id,
                     scope=ReturnScope.product,
                     qty=pending_qty,
-                    disposition=decision.product_disposition,
+                    disposition=disposition,
                     source=ReturnSource.cancel_before_ship,
                     reason=reason,
                 )
             )
 
         if line.shipped_qty > 0:
-            if decision.product_disposition == ReturnDisposition.return_to_stock:
+            if disposition == ReturnDisposition.return_to_stock:
                 await _adjust_product_stock(
                     session, owner, line, line.shipped_qty, f"Order #{order.id} returned: unit returned to stock"
                 )
@@ -276,7 +284,7 @@ async def process_cancellation(
                     order_line_id=line.id,
                     scope=ReturnScope.product,
                     qty=line.shipped_qty,
-                    disposition=decision.product_disposition,
+                    disposition=disposition,
                     source=ReturnSource.return_after_ship,
                     reason=reason,
                 )
@@ -288,6 +296,7 @@ async def process_cancellation(
     order.cancelled_at = datetime.now(timezone.utc)
     order.sync_issue = None
     order.pending_marketplace_cancellation = False
+    await demand.push_for_lines(session, lines)  # nothing on this order is owed any more
     # Deliberately no explicit reconcile_order_kitting(order) call here, unlike the old
     # allocation.cancel_order. allocation.deallocate_line (called above, when there's
     # pending qty to release) already reconciles internally — that's the only case where

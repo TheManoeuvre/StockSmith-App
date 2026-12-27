@@ -58,7 +58,7 @@ from app.services.buildability import (
     get_buildable_by_product,
     get_ready_to_ship_by_bundle,
 )
-from app.services import abc, attribute_values, listing_push, platform_fees, product_platforms, variant_merge, variant_platform_conflicts
+from app.services import abc, attribute_values, demand, listing_push, platform_fees, product_platforms, variant_merge, variant_platform_conflicts
 from app.services import catalogue_csv
 from app.services.csv_io import export_products_csv, import_products_csv
 from app.services.kitting import (
@@ -200,6 +200,7 @@ class _ProductReadContext:
     shipping_profiles_by_id: dict
     abc_rules: abc.Rules
     store_states: dict
+    open_demand: demand.OpenDemand
 
     @staticmethod
     async def build(session: AsyncSession) -> "_ProductReadContext":
@@ -227,6 +228,7 @@ class _ProductReadContext:
             shipping_profiles_by_id=await get_shipping_profiles_by_id(session),
             abc_rules=await abc.load_rules(session),
             store_states=await product_platforms.store_states(session),
+            open_demand=await demand.load(session),
         )
 
 
@@ -258,15 +260,24 @@ def _read_product(product: Product, ctx: "_ProductReadContext") -> ProductRead:
         cost_per_unit = ctx.cost_per_unit_by_product.get(product.id)
         kitting_cost_per_unit = ctx.kitting_cost_per_unit_by_product.get(product.id)
         ready_to_ship = None
-        free_stock = current_stock - allocated_qty
-        kitting_capacity = ctx.kitting_capacity_by_product.get(product.id)
-        max_sellable, max_sellable_reason = combine_max_sellable(free_stock, kitting_capacity)
-        expected_max_sellable, expected_max_sellable_reason = combine_expected_max_sellable(
-            buildable.expected_max_buildable_incl_fallbacks if buildable else None,
+        owed = ctx.open_demand
+        free_stock = owed.product_free_stock(product.id, current_stock - allocated_qty)
+        kitting_capacity, expected_kitting_capacity = owed.cap_packaging(
+            owed.base_kitting_boms.get(product.id, {}),
+            ctx.kitting_capacity_by_product.get(product.id),
             ctx.expected_kitting_capacity_by_product.get(product.id),
         )
+        max_buildable, expected_max_buildable = owed.cap_buildable(
+            owed.base_boms.get(product.id, {}),
+            buildable.max_buildable_incl_fallbacks if buildable else None,
+            buildable.expected_max_buildable_incl_fallbacks if buildable else None,
+        )
+        max_sellable, max_sellable_reason = combine_max_sellable(free_stock, kitting_capacity)
+        expected_max_sellable, expected_max_sellable_reason = combine_expected_max_sellable(
+            expected_max_buildable, expected_kitting_capacity
+        )
         theoretical_max_sellable, theoretical_max_sellable_reason = combine_theoretical_max_sellable(
-            free_stock, buildable.max_buildable_incl_fallbacks if buildable else None, kitting_capacity
+            free_stock, max_buildable, kitting_capacity
         )
         max_sellable, max_sellable_reason, expected_max_sellable, expected_max_sellable_reason = apply_platform_ceiling(
             max_sellable, max_sellable_reason, expected_max_sellable, expected_max_sellable_reason,

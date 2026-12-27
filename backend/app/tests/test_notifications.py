@@ -20,7 +20,7 @@ from app.models.notification import (
     SummaryFrequency,
 )
 from app.models.order import Order, OrderLine, OrderStatus
-from app.models.product import Product
+from app.models.product import Personalisation, Product
 from app.schemas.dashboard import OrderAwaitingInventory
 from app.services import notification_alerts, notification_summary, notifications
 from app.services.forecasting import MaterialForecast
@@ -191,7 +191,7 @@ class TestMadeToOrderShortfalls:
     async def _setup(self, session, monkeypatch, *, opt_in: bool, made_to_order: bool = True):
         await _set_type(session, NotificationCategory.order_unfulfillable)
         await _set_type(session, NotificationCategory.order_blocked)
-        product = Product(name="Bespoke", sku="BTO-1", made_to_order=made_to_order, current_stock=0, allocated_qty=0)
+        product = Product(name="Bespoke", sku="BTO-1", personalisation=Personalisation.required if made_to_order else Personalisation.none, current_stock=0, allocated_qty=0)
         session.add(product)
         await session.flush()
         settings_row = await notifications.get_notification_settings(session)

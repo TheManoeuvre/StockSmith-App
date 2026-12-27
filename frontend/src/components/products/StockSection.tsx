@@ -6,6 +6,9 @@ import { useMaterialCategories } from "../../hooks/useMaterialCategories";
 import { TakingFromSelect } from "../locations/TakingFromSelect";
 import { PutAwayModal, type PutAwayItem } from "../locations/PutAwayModal";
 import { buildsApi, productsApi, stockAdjustmentsApi } from "../../api/products";
+import { ordersApi } from "../../api/orders";
+import { BuildTargetPicker } from "../orders/BuildTargetPicker";
+import { invalidateAfterLineChange } from "../orders/lineQueries";
 import { materialsApi } from "../../api/materials";
 import { materialSubstitutesApi } from "../../api/materialSubstitutes";
 import { variantsApi } from "../../api/variants";
@@ -17,6 +20,8 @@ import { useEditableCopy } from "../../hooks/useEditableCopy";
 
 interface BuildForm {
   variantId: number | "";
+  /** The order line this build is for; "" builds for stock. */
+  orderLineId: number | "";
   qtyBuilt: string;
   qtyFailed: string;
   notes: string;
@@ -31,6 +36,7 @@ interface BuildForm {
 // qtyBuilt starts at "1", not "": recording a single build should be one click.
 const EMPTY_BUILD_FORM: BuildForm = {
   variantId: "",
+  orderLineId: "",
   qtyBuilt: "1",
   qtyFailed: "0",
   notes: "",
@@ -151,10 +157,12 @@ export function StockSection({
     seed: buildSeed,
     seedKey: "const",
   });
-  const { variantId, qtyBuilt, qtyFailed, notes, consumption, scrapUnits, substitutions } = buildForm;
+  const { variantId, orderLineId, qtyBuilt, qtyFailed, notes, consumption, scrapUnits, substitutions } = buildForm;
   const setBuildField = <K extends keyof BuildForm>(field: K, next: BuildForm[K]) =>
     setBuildForm((prev) => ({ ...prev, [field]: next }));
-  const setVariantId = (next: number | "") => setBuildField("variantId", next);
+  // Another variation has its own orders, so the chosen one is dropped with it.
+  const setVariantId = (next: number | "") =>
+    setBuildForm((prev) => ({ ...prev, variantId: next, orderLineId: "" }));
   const setQtyBuilt = (next: string) => setBuildField("qtyBuilt", next);
   const setQtyFailed = (next: string) => setBuildField("qtyFailed", next);
   const setNotes = (next: string) => setBuildField("notes", next);
@@ -169,6 +177,15 @@ export function StockSection({
       else next[materialId] = substituteId;
       return { ...prev, substitutions: next };
     });
+  const personalisation = product?.personalisation ?? "none";
+  const buildVariantId = hasActiveVariants ? variantId : null;
+  const { data: buildTargets } = useQuery({
+    queryKey: ["build-targets", productId, buildVariantId],
+    queryFn: () => ordersApi.buildTargets(productId, buildVariantId === "" ? null : buildVariantId),
+    enabled: personalisation !== "none" && buildVariantId !== "",
+  });
+  // A line that has since been filled or cancelled is no longer a valid choice.
+  const buildTarget = buildTargets?.find((t) => t.line_id === orderLineId);
   const [substitutionConfirmOpen, setSubstitutionConfirmOpen] = useState(false);
 
   // listVariants doesn't carry effective_bom — only the single-get does — so without this the
@@ -271,6 +288,7 @@ export function StockSection({
       buildsApi.create({
         product_id: productId,
         variant_id: hasActiveVariants ? Number(variantId) : null,
+        order_line_id: buildTarget?.line_id ?? null,
         qty_built: qtyBuiltNum,
         qty_failed: qtyFailedNum,
         failed_consumption:
@@ -290,7 +308,8 @@ export function StockSection({
     onSuccess: (build) => {
       setSubstitutionConfirmOpen(false);
       // A product kept in one place has already followed the build; otherwise ask where it went.
-      if (build.qty_built > 0) {
+      // Units built for an order are spoken for, so there is nothing to put away into stock.
+      if (build.qty_built > 0 && !buildTarget) {
         const variant = variants?.find((v) => v.id === build.variant_id);
         const name = product?.name ?? "Product";
         setPutAway([
@@ -298,6 +317,7 @@ export function StockSection({
             ref: { product_id: productId, variant_id: build.variant_id },
             name: variant ? `${name} — ${variant.variant_name}` : name,
             qty: build.qty_built,
+            buildId: build.id,
           },
         ]);
       }
@@ -306,6 +326,8 @@ export function StockSection({
       queryClient.invalidateQueries({ queryKey: ["products", productId, "stock-history"] });
       queryClient.invalidateQueries({ queryKey: ["products"] });
       queryClient.invalidateQueries({ queryKey: ["materials"] });
+      queryClient.invalidateQueries({ queryKey: ["build-targets"] });
+      if (personalisation !== "none") invalidateAfterLineChange(queryClient);
       // Resets the fields AND the dirty baseline together — a recorded build leaves nothing
       // unsaved, so navigating away must not prompt.
       markBuildDone(EMPTY_BUILD_FORM);
@@ -349,6 +371,20 @@ export function StockSection({
         from_location_id: takingFrom,
       }),
     onSuccess: () => {
+      // Stock added by hand is offered somewhere to go, like a build.
+      const variant = variants?.find((v) => v.id === Number(adjVariantId));
+      const before = hasActiveVariants ? variant?.current_stock ?? 0 : product?.current_stock ?? 0;
+      const added = adjMode === "set" ? Number(adjValue) - before : Number(adjValue);
+      if (added > 0) {
+        const name = product?.name ?? "Product";
+        setPutAway([
+          {
+            ref: { product_id: productId, variant_id: hasActiveVariants ? Number(adjVariantId) : null },
+            name: variant && hasActiveVariants ? `${name} — ${variant.variant_name}` : name,
+            qty: added,
+          },
+        ]);
+      }
       queryClient.invalidateQueries({ queryKey: ["products", productId] });
       queryClient.invalidateQueries({ queryKey: ["products", productId, "variants"] });
       queryClient.invalidateQueries({ queryKey: ["products", productId, "stock-history"] });
@@ -361,7 +397,10 @@ export function StockSection({
   // Gates the action buttons. Not the same question as "is this dirty" — the build form is
   // valid the moment it loads (qty 1), but only dirty once something is typed.
   const canRecordBuild =
-    (Number(qtyBuilt) > 0 || qtyFailedNum > 0) && (!hasActiveVariants || variantId !== "");
+    (Number(qtyBuilt) > 0 || qtyFailedNum > 0) &&
+    (!hasActiveVariants || variantId !== "") &&
+    (personalisation !== "required" || buildTarget != null) &&
+    (buildTarget == null || qtyBuiltNum <= buildTarget.shortfall);
   const canAdjust =
     adjValue.trim() !== "" && effectiveAdjReason !== "" && (!hasActiveVariants || adjVariantId !== "");
 
@@ -444,6 +483,18 @@ export function StockSection({
               </select>
             </label>
           )}
+          {personalisation !== "none" && (
+            <BuildTargetPicker
+              label="Build for"
+              targets={buildTargets ?? []}
+              value={buildTarget?.line_id ?? ""}
+              onChange={(next) => setBuildField("orderLineId", next)}
+              noneLabel={personalisation === "optional" ? "Not personalised (stock)" : undefined}
+              emptyText={
+                buildVariantId === "" ? "Pick a variant first" : buildTargets ? "No orders waiting" : "Loading…"
+              }
+            />
+          )}
           <label className="flex flex-col gap-1">
             <span className="text-sm">Qty built</span>
             <input
@@ -476,6 +527,15 @@ export function StockSection({
             Record
           </button>
         </form>
+        {personalisation === "required" && buildTargets && buildTargets.length === 0 && (
+          <p className="text-sm text-slate-500">
+            This product is only built for orders, and none is waiting for it. To add a sample or display
+            piece, use a stock adjustment below.
+          </p>
+        )}
+        {buildTarget && qtyBuiltNum > buildTarget.shortfall && (
+          <p className="text-sm text-amber-700">That order only needs {buildTarget.shortfall} more.</p>
+        )}
 
         {qtyFailedNum > 0 && resolvedBom.length > 0 && (
           <div className="rounded bg-white p-4 text-sm shadow-sm">
