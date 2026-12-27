@@ -25,6 +25,7 @@ class CancellationLineOption(BaseModel):
     # Already left the building — disposition decides whether current_stock gets
     # credited back up. 0 for a line with nothing shipped yet.
     shipped_qty: int
+    personalised: bool = False
     default_product_disposition: ReturnDisposition
     # Only populated on the FIRST shipped line, and only when the order has actually
     # consumed packaging. A not-yet-shipped line has none to dispose of (packaging is

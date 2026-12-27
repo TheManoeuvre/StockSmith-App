@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.abc_classification import ABCClass
-from app.models.product import PricingMode
+from app.models.product import Personalisation, PricingMode
 from app.schemas.abc import ResolvedClassificationRead
 
 
@@ -21,7 +21,7 @@ class ProductBase(BaseModel):
     platform_ceiling_qty: int | None = None
     push_buildable_capacity: bool = True
     product_category_id: int | None = None
-    made_to_order: bool = False
+    personalisation: Personalisation = Personalisation.none
     # NULL means "inherit" for both — see services/abc.py. A product's tier and cadence
     # cover all of its variants; last_stock_take_at is per stock-holding row and is written
     # only by an approved stock take, never by editing the product.
@@ -45,7 +45,7 @@ class ProductUpdate(BaseModel):
     platform_fee_percent: Decimal | None = None
     platform_ceiling_qty: int | None = None
     push_buildable_capacity: bool | None = None
-    made_to_order: bool | None = None
+    personalisation: Personalisation | None = None
     pricing_mode: PricingMode | None = None
     pricing_variable_attribute: int | None = None
     product_category_id: int | None = None

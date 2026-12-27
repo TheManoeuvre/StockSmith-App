@@ -1,7 +1,7 @@
 import enum
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, Numeric, String, UniqueConstraint, func
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, Numeric, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, portable_enum
@@ -232,6 +232,13 @@ class OrderLine(Base):
     # variations). Set once at import (see order_sync._upsert_lines) — never mutated,
     # matching every other field on a marketplace-sourced line.
     variation_text: Mapped[str | None] = mapped_column(String, nullable=True)
+
+    # Set at import when the buyer sent personalisation text; the user can tick or untick it.
+    # Only matters on a product whose personalisation is "optional" (see services/personalisation).
+    personalised: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    # Allocated-but-unshipped units built or personalised for this line. They are this buyer's
+    # alone: releasing them writes them off rather than returning them to sellable stock.
+    custom_qty: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
 
     # The marketplace listing this line was sold from (Etsy transaction.listing_id). Set
     # once at import, attribution only: stock matching stays by SKU so that several

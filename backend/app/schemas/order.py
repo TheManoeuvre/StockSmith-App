@@ -4,6 +4,7 @@ from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, model_validator
 
 from app.models.listing import ListingPlatform
+from app.models.product import Personalisation
 from app.models.order import ManualOrderChannel, OrderFulfilmentMethod, OrderStatus
 from app.schemas.order_parcel import PostageChargeRead, ReplacementParcelRead
 
@@ -51,6 +52,31 @@ class DeallocateRequest(BaseModel):
     qty: int
 
 
+class UnassignRequest(BaseModel):
+    qty: int
+    # For personalised units that were never actually personalised. Otherwise they are written off.
+    back_to_stock: bool = False
+
+
+class SetPersonalisedRequest(BaseModel):
+    personalised: bool
+
+
+class ReassignRequest(BaseModel):
+    target_line_id: int
+    qty: int
+
+
+class BuildTarget(BaseModel):
+    line_id: int
+    order_id: int
+    platform: ListingPlatform | None
+    manual_channel: ManualOrderChannel | None
+    external_order_id: str | None
+    variation_text: str | None
+    shortfall: int
+
+
 class BuildAndAllocateRequest(BaseModel):
     qty_built: int = 0
     qty_failed: int = 0
@@ -63,6 +89,8 @@ class LineBuildPreview(BaseModel):
     suggested_qty: int
     can_build: bool
     reason: str | None = None
+    # The line needs a unit of its own: suggested_qty ignores blank stock.
+    custom: bool = False
 
 
 class MapSkuRequest(BaseModel):
@@ -119,6 +147,10 @@ class OrderLineRead(BaseModel):
     needs_mapping: bool
     cost_per_unit_snapshot: Decimal | None = None
     variation_text: str | None = None
+    personalised: bool = False
+    custom_qty: int = 0
+    # The product's setting, so the order screen knows which actions a row offers.
+    personalisation: Personalisation = Personalisation.none
     external_listing_id: str | None = None
     # Substitution provenance — see app.models.order_substitution.OrderLineSubstitution.
     # substituted_from is set when this line was itself created by a substitution;
