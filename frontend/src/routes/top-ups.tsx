@@ -38,7 +38,31 @@ export function TopUpsPage() {
           ))}
         </ul>
       )}
+      <Surplus />
     </div>
+  );
+}
+
+/** Stock set aside for orders that no longer want it, e.g. after a cancellation. */
+function Surplus() {
+  const { data } = useQuery({ queryKey: ["awaiting-surplus"], queryFn: locationsApi.awaitingSurplus });
+  if (!Array.isArray(data) || data.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="text-base font-semibold">No longer needed in Awaiting Orders</h2>
+      <ul className="rounded-lg bg-white shadow-sm">
+        {data.map((s) => (
+          <li key={`${s.material_id}-${s.product_id}-${s.variant_id}`} className="flex items-center gap-3 border-b border-slate-100 p-3 text-sm last:border-0">
+            <span className="flex-1">
+              <b className="font-medium">{s.name}</b> · {qtyWithUnit(s.qty, s.unit)}
+            </span>
+            <Link to="/locations" search={{ loc: s.location_id }} className="text-blue-700 hover:underline">
+              Move it out
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

@@ -22,7 +22,7 @@ from decimal import Decimal
 from sqlalchemy import event, select
 from sqlalchemy.orm import Session, attributes
 
-from app.models.location import PlacementEvent, PlacementEventKind, StockLimit, StockPlacement
+from app.models.location import Location, PlacementEvent, PlacementEventKind, StockLimit, StockPlacement
 from app.models.product import Product
 from app.models.variant import ProductVariant
 
@@ -74,6 +74,10 @@ class ItemRef:
         return {"material_id": self.material_id, "product_id": self.product_id, "variant_id": self.variant_id}
 
 
+def awaiting_ids_query():
+    return select(Location.id).where(Location.is_awaiting_orders.is_(True))
+
+
 def _deduct(session: Session, item: ItemRef, placement: StockPlacement, amount: Decimal, reason: str | None) -> None:
     placement.qty = Decimal(placement.qty or 0) - amount
     session.add(
@@ -85,15 +89,18 @@ def _deduct(session: Session, item: ItemRef, placement: StockPlacement, amount: 
             reason=reason,
         )
     )
+    # An emptied Awaiting Orders row is only clutter: it would make the item look split.
+    if placement.qty == 0 and placement.location_id in session.execute(awaiting_ids_query()).scalars().all():
+        session.delete(placement)
 
 
-def _take_order(placements: list[StockPlacement]) -> list[StockPlacement]:
+def _take_order(placements: list[StockPlacement], awaiting: set[int]) -> list[StockPlacement]:
     """Where a decrease with nobody at the screen comes from: the preferred place if one was
-    named, then the primary, then whatever holds the most (docs/plan-locations.md §5.2)."""
+    named, then Awaiting Orders, then the primary, then whatever holds the most (docs/plan-locations.md §5.2)."""
     preferred = _preferred_source.get()
     return sorted(
         placements,
-        key=lambda r: (r.location_id != preferred, not r.is_primary, -Decimal(r.qty or 0), r.id),
+        key=lambda r: (r.location_id != preferred, r.location_id not in awaiting, not r.is_primary, -Decimal(r.qty or 0), r.id),
     )
 
 
@@ -113,6 +120,14 @@ def apply_stock_delta(session: Session, item: ItemRef, delta: Decimal, reason: s
     if delta == 0 or _following_paused.get():
         return
     placements = session.execute(select(StockPlacement).where(*item.owner_filters())).scalars().all()
+    awaiting = set(session.execute(awaiting_ids_query()).scalars().all())
+    # Stock arriving never goes to Awaiting Orders by itself, so it doesn't count as "a place
+    # the item is kept" for an increase.
+    kept = [p for p in placements if p.location_id not in awaiting]
+    if delta > 0 and not kept:
+        if item.variant_id is not None:
+            _add_at_default(session, item, delta, reason)
+        return
     if not placements:
         if delta > 0 and item.variant_id is not None:
             _add_at_default(session, item, delta, reason)
@@ -120,7 +135,7 @@ def apply_stock_delta(session: Session, item: ItemRef, delta: Decimal, reason: s
     if delta < 0:
         # Clamp: stock that was never placed (Unassigned) is the rest of the decrease.
         remaining = -delta
-        for placement in _take_order(list(placements)):
+        for placement in _take_order(list(placements), awaiting):
             if remaining <= 0:
                 break
             take = min(remaining, Decimal(placement.qty or 0))
@@ -128,8 +143,8 @@ def apply_stock_delta(session: Session, item: ItemRef, delta: Decimal, reason: s
                 continue
             _deduct(session, item, placement, take, reason)
             remaining -= take
-    elif len(placements) == 1:
-        placement = placements[0]
+    elif len(kept) == 1:
+        placement = kept[0]
         # Whatever doesn't fit stays Unassigned: the stock change itself must never fail.
         delta = _fits(session, item, placement.location_id, Decimal(placement.qty or 0), delta)
         if delta <= 0:

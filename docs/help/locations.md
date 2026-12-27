@@ -140,6 +140,24 @@ A material has a **Can be split** setting. Leave it ticked if you can move part 
 coasters from a box of 36. Untick it for things like filament spools: suggestions are then whole
 packs only, using the material's **Pack size**.
 
+## Putting away new stock
+
+After a build, a delivery, a return or adding stock by hand, StockSmith fills in where it should go
+and waits for you to confirm:
+
+1. **Awaiting Orders** gets the units that waiting orders claimed or are short of.
+2. Then the item's usual place, up to its [limit](#limits-and-top-ups).
+3. Then whatever that place is topped up from.
+4. Anything left stays **Unassigned**.
+
+Change any amount or place before pressing **Put away**, or press **Not now**. You aren't asked when
+the stock has already gone to the right place.
+
+**Awaiting Orders** is created the first time it's needed. It has no limit, is used first, and can't
+be renamed or archived. For materials, a delivery only goes there if the stock you already had
+couldn't cover the waiting orders. If an order is cancelled, **Top-ups** lists what is no longer
+needed there.
+
 ## When the numbers drift
 
 If more is placed than is in stock (say you used some from a split item), the item is marked

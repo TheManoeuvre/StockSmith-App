@@ -243,3 +243,63 @@ class TopUpRead(BaseModel):
     held: Decimal
     max_qty: Decimal
     qty: Decimal
+
+
+class ArrivalIn(ItemRefIn):
+    """Stock that has just come in. ``build_id`` or ``for_orders`` say how much of it orders have
+    already claimed; with neither it is worked out from what open orders are short of."""
+
+    qty: Decimal
+    build_id: int | None = None
+    for_orders: Decimal | None = None
+
+
+class SplitPreviewRequest(BaseModel):
+    items: list[ArrivalIn]
+
+
+class SplitRowIn(BaseModel):
+    location_id: int
+    qty: Decimal
+
+
+class SplitItemIn(ArrivalIn):
+    rows: list[SplitRowIn]
+
+
+class SplitApplyRequest(BaseModel):
+    items: list[SplitItemIn]
+
+
+class SplitRowRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    location_id: int | None
+    qty: Decimal
+    kind: str
+
+
+class SplitRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    material_id: int | None
+    product_id: int | None
+    variant_id: int | None
+    name: str
+    unit: str
+    qty: Decimal
+    rows: list[SplitRowRead]
+    ask: bool
+    unplaced_item: bool
+
+
+class SurplusRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    material_id: int | None
+    product_id: int | None
+    variant_id: int | None
+    name: str
+    unit: str
+    location_id: int
+    qty: Decimal

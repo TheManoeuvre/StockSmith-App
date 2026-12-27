@@ -136,6 +136,36 @@ export interface TopUp {
   qty: string;
 }
 
+export interface ArrivalInput extends ItemRef {
+  qty: string;
+  build_id: number | null;
+  for_orders: string | null;
+}
+
+/** Where stock that has just arrived should go, waiting to be confirmed. */
+export interface Split {
+  material_id: number | null;
+  product_id: number | null;
+  variant_id: number | null;
+  name: string;
+  unit: string;
+  qty: string;
+  rows: { location_id: number | null; qty: string; kind: "awaiting" | "usual" | "overflow" }[];
+  /** False when it has already gone exactly where it should. */
+  ask: boolean;
+  unplaced_item: boolean;
+}
+
+export interface AwaitingSurplus {
+  material_id: number | null;
+  product_id: number | null;
+  variant_id: number | null;
+  name: string;
+  unit: string;
+  location_id: number;
+  qty: string;
+}
+
 export interface VariantStored {
   variant_id: number;
   variant_name: string;
@@ -179,6 +209,10 @@ export const locationsApi = {
     body: { location_id: number; max_qty: string; top_up_at: string | null; source_location_id: number | null },
   ) => api.put<StockLimit>("/placements/limits", { ...ref, ...body }),
   removeLimit: (id: number) => api.delete<void>(`/placements/limits/${id}`),
+  previewSplit: (items: ArrivalInput[]) => api.post<Split[]>("/placements/split/preview", { items }),
+  applySplit: (items: (ArrivalInput & { rows: { location_id: number; qty: string }[] })[]) =>
+    api.post<void>("/placements/split", { items }),
+  awaitingSurplus: () => api.get<AwaitingSurplus[]>("/placements/awaiting-surplus"),
   topUps: () => api.get<TopUp[]>("/placements/top-ups"),
   tree: () => api.get<LocationTree>("/locations"),
   get: (id: number) => api.get<LocationDetail>(`/locations/${id}`),
@@ -218,4 +252,4 @@ export const locationsApi = {
 };
 
 /** Query keys touched by anything that places or moves stock, so every view refreshes together. */
-export const LOCATION_QUERY_KEYS = [["locations"], ["location"], ["stored-in"], ["location-summaries"], ["stock-limits"], ["top-ups"]] as const;
+export const LOCATION_QUERY_KEYS = [["locations"], ["location"], ["stored-in"], ["location-summaries"], ["stock-limits"], ["top-ups"], ["awaiting-surplus"]] as const;

@@ -1,3 +1,4 @@
+import { PutAwayModal, type PutAwayItem } from "../../components/locations/PutAwayModal";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { StoredInSection } from "../../components/locations/StoredInSection";
 import { LayersIcon, ProductImage } from "../../components/products/ProductImage";
@@ -418,11 +419,15 @@ function MaterialDetail() {
     adjustReason === OTHER_REASON ? adjustReasonOther.trim() : adjustReason;
   const canAdjust = adjustValue.trim() !== "" && effectiveReason !== "";
   const [takingFrom, setTakingFrom] = useState<number | null>(null);
+  const [putAway, setPutAway] = useState<PutAwayItem[] | null>(null);
 
   const adjustStockMutation = useMutation({
     mutationFn: () =>
       materialsApi.adjust(id, adjustMode, adjustValue, effectiveReason, takingFrom),
     onSuccess: () => {
+      // Stock added by hand is offered somewhere to go, like a delivery.
+      const added = Number(adjustValue) - (adjustMode === "set" ? Number(material?.current_qty ?? 0) : 0);
+      if (added > 0) setPutAway([{ ref: { material_id: id }, name: material?.name ?? "Material", qty: added }]);
       invalidateMaterial();
       queryClient.invalidateQueries({
         queryKey: ["materials", id, "stock-history"],
@@ -476,7 +481,8 @@ function MaterialDetail() {
     return (
       <DetailPanel title="Loading…" onClose={closePanel}>
         <p className="text-slate-500">Loading…</p>
-      </DetailPanel>
+        {putAway && <PutAwayModal title="Where did this go?" items={putAway} onClose={() => setPutAway(null)} />}
+    </DetailPanel>
     );
   }
 

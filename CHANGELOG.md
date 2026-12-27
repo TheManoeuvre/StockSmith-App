@@ -12,6 +12,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **Putting new stock away** now comes filled in: waiting orders first (in a new **Awaiting Orders**
+  location), then the usual place up to its limit, then overflow. You confirm it.
+
 ### Added
 
 - **Location limits and top-ups.** Say how much of an item a location holds and where to refill it

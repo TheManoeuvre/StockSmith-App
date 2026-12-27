@@ -62,6 +62,9 @@ class Location(Base):
     # LOC-000042. Assigned from the row id at creation, unique, immutable.
     code: Mapped[str] = mapped_column(String, unique=True, nullable=False)
     notes: Mapped[str | None] = mapped_column(String, nullable=True)
+    # The built-in "Awaiting Orders" place: stock put aside for open orders. It has no limit,
+    # takes no part in top-ups, is never an item's primary, and is used first.
+    is_awaiting_orders: Mapped[bool] = mapped_column(default=False, server_default="0", nullable=False)
     # A location that has ever held stock is archived rather than deleted. Archiving needs it empty.
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

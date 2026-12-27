@@ -190,6 +190,35 @@ def display_path(nodes: dict[int, LocationNode], location_id: int) -> str:
     return PATH_SEPARATOR.join(path_names(nodes, location_id))
 
 
+AWAITING_ORDERS_NAME = "Awaiting Orders"
+
+
+def refuse_if_awaiting(location: Location, action: str) -> None:
+    if location.is_awaiting_orders:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"{location.name} is built in, so you can’t {action} it.",
+        )
+
+
+async def awaiting_orders_location(session: AsyncSession) -> Location:
+    """The built-in place for stock put aside for orders, made the first time it's needed. A
+    top-level location already called that is taken to mean the same thing. Never commits."""
+    location = await session.scalar(select(Location).where(Location.is_awaiting_orders.is_(True)).limit(1))
+    if location is None:
+        location = await session.scalar(
+            select(Location).where(
+                Location.parent_id.is_(None), func.lower(Location.name) == AWAITING_ORDERS_NAME.lower()
+            )
+        )
+    if location is None:
+        location = await _insert(session, None, AWAITING_ORDERS_NAME, None)
+    location.is_awaiting_orders = True
+    location.archived_at = None
+    await session.flush()
+    return location
+
+
 async def get_location(session: AsyncSession, location_id: int) -> Location:
     location = await session.get(Location, location_id)
     if location is None:
@@ -201,6 +230,7 @@ async def _require_parent(session: AsyncSession, parent_id: int | None) -> Locat
     if parent_id is None:
         return None
     parent = await get_location(session, parent_id)
+    refuse_if_awaiting(parent, "put locations inside")
     if parent.archived_at is not None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="You can’t add to an archived location. Unarchive it first."
@@ -299,6 +329,7 @@ async def update_location(
 ) -> Location:
     location = await get_location(session, location_id)
     if name is not None:
+        refuse_if_awaiting(location, "rename")
         try:
             cleaned = _validate_name(name)
         except RangeError as exc:
@@ -323,6 +354,7 @@ async def move_location(session: AsyncSession, location_id: int, new_parent_id: 
     location = await get_location(session, location_id)
     if location.parent_id == new_parent_id:
         return location
+    refuse_if_awaiting(location, "move")
     nodes = await load_nodes(session)
     if new_parent_id is not None:
         await _require_parent(session, new_parent_id)
@@ -383,6 +415,7 @@ async def _refuse_if_default(session: AsyncSession, location_id: int, action: st
 async def set_archived(session: AsyncSession, location_id: int, archived: bool) -> Location:
     location = await get_location(session, location_id)
     if archived:
+        refuse_if_awaiting(location, "archive")
         if location.archived_at is not None:
             return location
         if await _has_stock(session, location_id):
@@ -430,6 +463,7 @@ async def delete_location(session: AsyncSession, location_id: int) -> None:
     """Only a location that was never used can be deleted; anything else is archived, so old
     labels and history keep meaning something."""
     location = await get_location(session, location_id)
+    refuse_if_awaiting(location, "delete")
     await _refuse_if_default(session, location_id, "delete")
     in_use = (
         await session.scalar(select(Location.id).where(Location.parent_id == location_id).limit(1))

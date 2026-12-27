@@ -17,7 +17,7 @@ from app.models.material import Material
 from app.models.product import Product
 from app.models.variant import ProductVariant
 from app.services import locations as locs
-from app.services.placement_hooks import ItemRef
+from app.services.placement_hooks import ItemRef, awaiting_ids_query
 from app.services.validation import validate_qty_for_unit
 
 ZERO = Decimal(0)
@@ -81,6 +81,16 @@ async def _validate_qty(session: AsyncSession, item: ItemInfo, qty: Decimal) -> 
         await validate_qty_for_unit(session, qty, item.unit, "qty")
 
 
+async def awaiting_ids(session: AsyncSession) -> set[int]:
+    return set((await session.scalars(awaiting_ids_query())).all())
+
+
+async def kept_placements(session: AsyncSession, ref: ItemRef) -> list[StockPlacement]:
+    """Where the item is kept, leaving out what has been put aside for orders."""
+    awaiting = await awaiting_ids(session)
+    return [r for r in await item_placements(session, ref) if r.location_id not in awaiting]
+
+
 async def limit_for(session: AsyncSession, ref: ItemRef, location_id: int) -> StockLimit | None:
     return await session.scalar(
         select(StockLimit).where(StockLimit.location_id == location_id, *ref.owner_filters(StockLimit))
@@ -117,7 +127,7 @@ def _placed(rows: list[StockPlacement]) -> Decimal:
 async def _ensure_primary(session: AsyncSession, ref: ItemRef) -> None:
     """Every placed item has exactly one primary: keep the existing one, else promote the
     placement holding the most."""
-    rows = await item_placements(session, ref)
+    rows = await kept_placements(session, ref)
     if not rows or any(r.is_primary for r in rows):
         return
     max(rows, key=lambda r: (Decimal(r.qty or 0), -r.id)).is_primary = True
@@ -173,10 +183,12 @@ async def stored_in(session: AsyncSession, ref: ItemRef) -> ItemStoredView:
         PlacementView(r.id, r.location_id, locs.path_names(nodes, r.location_id), Decimal(r.qty or 0), r.is_primary)
         for r in sorted(rows, key=lambda r: (not r.is_primary, r.id))
     ]
+    awaiting = await awaiting_ids(session)
+    kept = [v for v in views if v.location_id not in awaiting]
     replenish = None
     primary = next((v for v in views if v.is_primary), None)
     if primary is not None and primary.qty == 0:
-        fullest = max((v for v in views if v.qty > 0), key=lambda v: v.qty, default=None)
+        fullest = max((v for v in kept if v.qty > 0), key=lambda v: v.qty, default=None)
         if fullest is not None:
             limit = await limit_for(session, ref, primary.location_id)
             qty = fullest.qty if limit is None else min(fullest.qty, Decimal(limit.max_qty))
@@ -189,7 +201,7 @@ async def stored_in(session: AsyncSession, ref: ItemRef) -> ItemStoredView:
         placed=placed,
         unassigned=max(item.total - placed, ZERO),
         drift=max(placed - item.total, ZERO),
-        follows_stock=len(rows) == 1,
+        follows_stock=len(kept) == 1,
         replenish=replenish,
         ask_to_put_away=await _opt_out(session, ref) is None,
     )
@@ -248,7 +260,9 @@ async def place(session: AsyncSession, ref: ItemRef, location_id: int, qty: Deci
         existing.qty = Decimal(existing.qty or 0) + qty
         placement = existing
     else:
-        placement = StockPlacement(location_id=location_id, qty=qty, is_primary=not rows, **ref.event_fields())
+        awaiting = await awaiting_ids(session)
+        first = location_id not in awaiting and all(r.location_id in awaiting for r in rows)
+        placement = StockPlacement(location_id=location_id, qty=qty, is_primary=first, **ref.event_fields())
         session.add(placement)
     session.add(_event(ref, PlacementEventKind.place, qty, to_id=location_id))
     opted_out = await _opt_out(session, ref)
@@ -296,7 +310,7 @@ async def move_item(
         # Flush the delete before promoting: the one-primary-per-item index would otherwise
         # see two primaries for an instant.
         await session.flush()
-        if was_primary:
+        if was_primary and to_location_id not in await awaiting_ids(session):
             dest.is_primary = True
     await session.flush()
     await _ensure_primary(session, ref)
@@ -337,6 +351,8 @@ async def make_primary(session: AsyncSession, placement_id: int) -> None:
     placement = await session.get(StockPlacement, placement_id)
     if placement is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Placement not found")
+    if placement.location_id in await awaiting_ids(session):
+        raise _bad("Awaiting Orders is used first already, so it can’t be an item’s primary place.")
     ref = ItemRef(placement.material_id, placement.product_id, placement.variant_id)
     for row in await item_placements(session, ref):
         row.is_primary = False
@@ -443,13 +459,13 @@ async def set_default_location(session: AsyncSession, product_id: int, location_
     if location_id is not None:
         if not variants:
             raise _bad("Only a product with variants has a default location.")
-        await _live_location(session, location_id)
+        locs.refuse_if_awaiting(await _live_location(session, location_id), "use as a default for")
     previous = product.default_location_id
     product.default_location_id = location_id
     if location_id is not None:
         for v in variants:
             ref = ItemRef(product_id=product_id, variant_id=v.id)
-            rows = await item_placements(session, ref)
+            rows = await kept_placements(session, ref)
             qty = Decimal(v.current_stock or 0)
             if not rows:
                 if qty > 0:
@@ -477,7 +493,7 @@ async def keep_variants_at(
     target = location_id if location_id is not None else product.default_location_id
     if target is None:
         raise _bad("This product has no default location.")
-    await _live_location(session, target)
+    locs.refuse_if_awaiting(await _live_location(session, target), "keep variants in")
     by_id = {v.id: v for v in variants}
     if any(i not in by_id for i in variant_ids):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Variant not found")
@@ -485,7 +501,8 @@ async def keep_variants_at(
         ref = ItemRef(product_id=product_id, variant_id=variant_id)
         total = Decimal(by_id[variant_id].current_stock or 0)
         await check_room(session, await resolve_item(session, ref), target, total)
-        rows = await item_placements(session, ref)
+        rows = await kept_placements(session, ref)
+        total -= _placed(await item_placements(session, ref)) - _placed(rows)  # leave what orders are waiting on
         here = next((r for r in rows if r.location_id == target), None)
         gathered = Decimal(here.qty or 0) if here is not None else ZERO
         for row in rows:

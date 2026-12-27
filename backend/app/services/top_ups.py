@@ -96,13 +96,13 @@ async def set_limit(
     """Creates or replaces the item's limit for one location."""
     item = await placements.resolve_item(session, ref)
     await placements._validate_qty(session, item, max_qty)
-    await placements._live_location(session, location_id)
+    locs.refuse_if_awaiting(await placements._live_location(session, location_id), "set a limit on")
     if (top_up_at is None) != (source_location_id is None):
         raise placements._bad("To suggest top-ups, give both a level to top up at and a place to take from.")
     if source_location_id is not None:
         if source_location_id == location_id:
             raise placements._bad("A location can’t be topped up from itself.")
-        await placements._live_location(session, source_location_id)
+        locs.refuse_if_awaiting(await placements._live_location(session, source_location_id), "top up from")
         if top_up_at < 0 or top_up_at >= max_qty:
             raise placements._bad("The top-up level must be below the maximum, and not negative.")
         if top_up_at > 0:

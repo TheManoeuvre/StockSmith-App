@@ -27,6 +27,10 @@ from app.schemas.location import (
     RangePreviewName,
     RangePreviewRead,
     RangeRequest,
+    SplitApplyRequest,
+    SplitPreviewRequest,
+    SplitRead,
+    SurplusRead,
     PutAwayPreference,
     ReplenishRead,
     StoredInRead,
@@ -34,7 +38,7 @@ from app.schemas.location import (
     VariantStoredRead,
 )
 from app.services import locations as locs
-from app.services import placements, top_ups
+from app.services import arrivals, placements, top_ups
 from app.services.locations_csv import export_locations_csv, import_locations_csv
 from app.services.placement_hooks import ItemRef
 
@@ -326,6 +330,30 @@ async def delete_limit(limit_id: int, session: AsyncSession = Depends(get_db)) -
 async def list_top_ups(session: AsyncSession = Depends(get_db)) -> list[TopUpRead]:
     """Suggested moves. Confirming one is an ordinary ``POST /placements/move``."""
     return [TopUpRead.model_validate(t) for t in await top_ups.suggestions(session)]
+
+
+def _arrival(i) -> arrivals.Arrival:
+    return arrivals.Arrival(_ref(i), i.qty, i.build_id, i.for_orders)
+
+
+@placements_router.post("/split/preview", response_model=list[SplitRead])
+async def preview_split(payload: SplitPreviewRequest, session: AsyncSession = Depends(get_db)) -> list[SplitRead]:
+    """Where stock that has just arrived should go, for the user to confirm."""
+    plans = await arrivals.preview(session, [_arrival(i) for i in payload.items])
+    return [SplitRead.model_validate(p) for p in plans]
+
+
+@placements_router.post("/split", status_code=status.HTTP_204_NO_CONTENT)
+async def apply_split(payload: SplitApplyRequest, session: AsyncSession = Depends(get_db)) -> Response:
+    await arrivals.apply(
+        session, [(_arrival(i), [(r.location_id, r.qty) for r in i.rows]) for i in payload.items]
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@placements_router.get("/awaiting-surplus", response_model=list[SurplusRead])
+async def awaiting_surplus(session: AsyncSession = Depends(get_db)) -> list[SurplusRead]:
+    return [SurplusRead.model_validate(s) for s in await arrivals.surplus(session)]
 
 
 @placements_router.post("", status_code=status.HTTP_201_CREATED, response_model=PlacementRead)
