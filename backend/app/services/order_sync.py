@@ -16,7 +16,7 @@ from app.models.platform_sync_run import PlatformSyncRun, SyncRunMode, SyncRunSt
 from app.models.product import Product
 from app.models.variant import ProductVariant
 from app.schemas.platform import SyncCommitResult, SyncPreviewLine, SyncPreviewOrder, SyncPreviewResult
-from app.services import allocation, box_check, order_parcels
+from app.services import allocation, box_check, demand, order_parcels
 from app.services.notification_alerts import (
     PendingCancellationAlert,
     PendingReviewAlert,
@@ -705,6 +705,9 @@ async def _reconcile_status(session: AsyncSession, order: Order, ext_order: Exte
 
     if ext_order.is_shipped and order.marketplace_shipped_at is None:
         order.marketplace_shipped_at = datetime.now(timezone.utc)
+        # Sent according to the store, so no longer owed.
+        shipped_lines = await session.execute(select(OrderLine).where(OrderLine.order_id == order.id))
+        await demand.push_for_lines(session, shipped_lines.scalars().all())
 
     if ext_order.is_shipped and order.status not in (OrderStatus.shipped, OrderStatus.cancelled):
         lines =list((await session.execute(select(OrderLine).where(OrderLine.order_id == order.id))).scalars())

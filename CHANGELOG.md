@@ -12,6 +12,16 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Listings no longer offer what's already promised to waiting orders.** An order that still had to
+  be made didn't reduce the quantity sent to Etsy and eBay, so materials for 10 with 8 orders waiting
+  could still be listed as 10. The materials and packaging those orders need are now taken off first,
+  including for other products that share them. "Max buildable" still shows what your materials could
+  make. Listings catch up as their products change or through the hourly background check; old orders you
+  have already sent but never marked shipped will lower quantities, so tidy those up.
+- You can no longer enter a negative quantity on a purchase line.
+
 ## [0.31.0] - 2026-12-20
 
 ### Changed

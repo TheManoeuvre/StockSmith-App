@@ -481,7 +481,21 @@ async def compute_max_sellable(
     kitting_capacity, expected_kitting_capacity, kitting_bom = await compute_variant_kitting_capacity(
         session, product_id, variant_id
     )
-    free_stock = current_stock - allocated_qty
+    from app.services import buildability, demand  # demand imports this module
+
+    owed = await demand.load(session)
+    free_stock = owed.free_stock(product_id, variant_id, current_stock - allocated_qty)
+    kitting_capacity, expected_kitting_capacity = owed.cap_packaging(
+        demand.bom_quantities(kitting_bom), kitting_capacity, expected_kitting_capacity
+    )
+    if owed.build_materials:
+        if variant_id is None:
+            build_bom = owed.base_boms.get(product_id, {})
+        else:
+            build_bom = demand.bom_quantities(
+                await buildability.get_resolved_variant_bom(session, product_id, variant_id)
+            )
+        max_buildable, expected_max_buildable = owed.cap_buildable(build_bom, max_buildable, expected_max_buildable)
     max_sellable, max_sellable_reason = combine_max_sellable(free_stock, kitting_capacity)
     expected_max_sellable, expected_max_sellable_reason = combine_expected_max_sellable(
         expected_max_buildable, expected_kitting_capacity
@@ -569,16 +583,30 @@ async def compute_max_sellable_bulk(
     batching."""
     max_buildable_by_variant = max_buildable_by_variant or {}
     kitting = await compute_variants_kitting_capacity_bulk(session, product_id, [v.id for v in variants])
+    from app.services import buildability, demand  # demand imports this module
+
+    owed = await demand.load(session)
+    build_boms = (
+        await buildability.get_resolved_variant_boms_by_variant(session, product_id) if owed.build_materials else {}
+    )
     results: dict[int, tuple[int, str | None, int | None, str | None, int, str | None, list[VariantKittingBomLine]]] = {}
     for v in variants:
         kitting_capacity, expected_kitting_capacity, kitting_bom = kitting.get(v.id, (None, None, []))
-        free_stock = v.current_stock - v.allocated_qty
+        free_stock = owed.free_stock(product_id, v.id, v.current_stock - v.allocated_qty)
+        kitting_capacity, expected_kitting_capacity = owed.cap_packaging(
+            demand.bom_quantities(kitting_bom), kitting_capacity, expected_kitting_capacity
+        )
+        max_buildable, expected_max_buildable = owed.cap_buildable(
+            demand.bom_quantities(build_boms.get(v.id, [])),
+            max_buildable_by_variant.get(v.id),
+            expected_max_buildable_by_variant.get(v.id),
+        )
         max_sellable, max_sellable_reason = combine_max_sellable(free_stock, kitting_capacity)
         expected_max_sellable, expected_max_sellable_reason = combine_expected_max_sellable(
-            expected_max_buildable_by_variant.get(v.id), expected_kitting_capacity
+            expected_max_buildable, expected_kitting_capacity
         )
         theoretical_max_sellable, theoretical_max_sellable_reason = combine_theoretical_max_sellable(
-            free_stock, max_buildable_by_variant.get(v.id), kitting_capacity
+            free_stock, max_buildable, kitting_capacity
         )
         max_sellable, max_sellable_reason, expected_max_sellable, expected_max_sellable_reason = apply_platform_ceiling(
             max_sellable, max_sellable_reason, expected_max_sellable, expected_max_sellable_reason, platform_ceiling_qty

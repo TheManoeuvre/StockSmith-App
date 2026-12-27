@@ -18,7 +18,7 @@ from app.schemas.order_return import (
     CancellationPreview,
     LineCancellationDecision,
 )
-from app.services import allocation, listing_push
+from app.services import allocation, demand, listing_push
 from app.services.costing import recompute_material
 
 """Cancellation and return handling: the per-line scrap/return-to-stock workflow from
@@ -288,6 +288,7 @@ async def process_cancellation(
     order.cancelled_at = datetime.now(timezone.utc)
     order.sync_issue = None
     order.pending_marketplace_cancellation = False
+    await demand.push_for_lines(session, lines)  # nothing on this order is owed any more
     # Deliberately no explicit reconcile_order_kitting(order) call here, unlike the old
     # allocation.cancel_order. allocation.deallocate_line (called above, when there's
     # pending qty to release) already reconciles internally — that's the only case where
