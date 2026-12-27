@@ -1,6 +1,6 @@
-# Location top-ups (idea, not built)
+# Location top-ups
 
-Research spike, 27 December 2026. Keep bulk stock in an overflow location and pull it into the
+Started as a research spike on 27 December 2026; phases 1 to 4 are built. Keep bulk stock in an overflow location and pull it into the
 workspace as it runs down. This reopens "capacity limits", which `plan-locations.md` left out.
 
 ## The rule
@@ -18,7 +18,7 @@ Set per item **and** location:
   - No (filament spools): move only whole packs that fit.
 - Never move more than the source holds.
 - Locations can chain (workspace ← parts box ← overstock). Each step is the same rule.
-- A link can be automatic (moves itself) or manual (the user confirms).
+- Links are manual: the user confirms each move.
 - Same item only. Turning materials into products stays with builds.
 
 ## Telling the user
@@ -37,7 +37,7 @@ Set per item **and** location:
 | 2. Limits and list | Limits per item and location (hard block), **Can be split**, and the Top-ups list with an editable amount. All moves are confirmed by hand. | **Built** |
 | 3. Arriving stock | Split builds, receipts and returns across Awaiting Orders, then the usual place, then overflow. | **Built** |
 | 4. Daily digest | One notification, with skip and **Remind me again**. | **Built** |
-| 5. Automatic links | Links that move stock themselves. | Not started |
+| 5. Automatic links | Links that move stock themselves. | **Not planned** (27 December 2026): moves stay manual, so the counts match the boxes |
 
 A true **reorder quantity** (how much to buy) may be wanted later, as a separate field.
 
