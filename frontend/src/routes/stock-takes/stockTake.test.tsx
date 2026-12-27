@@ -32,7 +32,7 @@ const { setRoutes, setFetchResponder, calls, fetchCalls } =
   await import("../../test/fakeBackend");
 const { routeTree } = await import("../../routeTree.gen");
 
-function line(overrides: Record<string, unknown> = {}) {
+function line(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     id: 1,
     material_id: 1,
@@ -57,7 +57,7 @@ function line(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function take(lines = [line()], overrides: Record<string, unknown> = {}) {
+function take(lines: ReturnType<typeof line>[] = [line()], overrides: Record<string, unknown> = {}) {
   return {
     id: 1,
     status: "open",
@@ -608,5 +608,174 @@ describe("phone home", () => {
     expect(screen.queryByRole("link", { name: /Stock take #2/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Orders" })).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/");
+  });
+});
+
+/** Answers the three layout queries as the given device would. */
+function actAs(device: "phone" | "tablet" | "wide tablet") {
+  window.matchMedia = ((query: string) => ({
+    matches:
+      device === "phone" ? query.includes("max-width") : query === "(pointer: coarse)" || (device === "wide tablet" && query.includes("min-width")),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  })) as unknown as typeof window.matchMedia;
+  return () => {
+    delete (window as { matchMedia?: unknown }).matchMedia;
+  };
+}
+
+const resins = () =>
+  [
+    line({ counted_qty: "10.0000", status: "counted" }),
+    line({ id: 2, name: "White Resin", counted_qty: "7.0000", status: "counted" }),
+    line({ id: 3, name: "Red Resin", group: "pigment" }),
+    // The fixture infers its blank count as always null.
+  ] as unknown as ReturnType<typeof line>[];
+/** Saving Red Resin, answering with it counted at 10. */
+const saveRed = {
+  method: "PATCH" as const,
+  path: "/stock-takes/1/lines/3",
+  respond: () => take(resins().map((l) => (l.id === 3 ? { ...l, counted_qty: "10.0000", status: "counted" } : l))),
+};
+
+describe("count screen filters", () => {
+  beforeEach(() => {
+    const restore = actAs("phone");
+    setRoutes([...baseRoutes(take(resins())), saveRed]);
+    return restore;
+  });
+  const shown = () => screen.queryAllByRole("spinbutton").map((box) => box.getAttribute("aria-label"));
+
+  it("shows only what is left, or only the differences", async () => {
+    const user = userEvent.setup();
+    await renderAt("/stock-takes/1");
+
+    await user.click(screen.getByRole("button", { name: /Not counted 1/ }));
+    expect(shown()).toEqual(["Counted: Red Resin"]);
+    await user.click(screen.getByRole("button", { name: /Differences 1/ }));
+    expect(shown()).toEqual(["Counted: White Resin"]);
+  });
+
+  it("keeps a row on screen after it is counted, until the filter is chosen again", async () => {
+    const user = userEvent.setup();
+    await renderAt("/stock-takes/1");
+
+    await user.click(screen.getByRole("button", { name: /Not counted/ }));
+    await user.type(screen.getByRole("spinbutton"), "10");
+    expect(shown()).toEqual(["Counted: Red Resin"]);
+    await user.click(screen.getByRole("button", { name: /Not counted/ }));
+    expect(screen.getByText("Everything is counted.")).toBeInTheDocument();
+  });
+});
+
+describe("count screen on a tablet", () => {
+  const info = [
+    { line_id: 3, kept_in: "Workshop › Shelf A", last_counted_at: null, weekly_use: "40.0000", material_image_at: null, product_asset_id: null },
+  ];
+  const routes = () => [
+    ...baseRoutes(take(resins())),
+    saveRed,
+    { method: "GET" as const, path: "/stock-takes/1/item-info", respond: () => info },
+  ];
+
+  it("lists the categories with their progress", async () => {
+    const restore = actAs("tablet");
+    setRoutes(routes());
+    await renderAt("/stock-takes/1");
+
+    const rail = screen.getByRole("navigation", { name: "Categories" });
+    expect(within(rail).getByRole("button", { name: /resin/ })).toHaveTextContent("✓");
+    expect(within(rail).getByRole("button", { name: /pigment/ })).toHaveTextContent("0/1");
+    expect(screen.queryByRole("complementary", { name: "Selected item" })).not.toBeInTheDocument();
+    restore();
+  });
+
+  it("counts from the number pad in landscape", async () => {
+    const user = userEvent.setup();
+    const restore = actAs("wide tablet");
+    setRoutes(routes());
+    await renderAt("/stock-takes/1");
+
+    // The first uncounted line is selected, and described in the panel.
+    const panel = screen.getByRole("complementary", { name: "Selected item" });
+    expect(await within(panel).findByText("Workshop › Shelf A")).toBeInTheDocument();
+    const box = screen.getByRole("textbox", { name: "Counted: Red Resin" });
+    expect(box).toHaveAttribute("inputmode", "none");
+
+    for (const key of ["1", "2", "Decimal point", "5"]) await user.click(within(panel).getByRole("button", { name: key }));
+    expect(box).toHaveValue("12.5");
+    await user.click(within(panel).getByRole("button", { name: "Delete" }));
+    expect(box).toHaveValue("12.");
+    await user.click(within(panel).getByRole("button", { name: /Same as expected/ }));
+    expect(box).toHaveValue("10");
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ counted_qty: "10", notes: null }));
+    restore();
+  });
+});
+
+describe("suggested stock take", () => {
+  const suggestion = {
+    kind: "due",
+    title: "Workshop › Oils rack",
+    location_id: 7,
+    items: [{ material_id: 1, product_id: null, variant_id: null, name: "Lavender", never_counted: true, days_overdue: null }],
+    alternatives: 1,
+    stats: { due: 9, never_counted: 4, counted_this_week: 2, waiting_takes: 0, awaiting_approval: 0, still_due: 9 },
+  };
+  const home = async (routes: Parameters<typeof setRoutes>[0]) => {
+    setRoutes(routes);
+    const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: ["/"] }) });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <RouterProvider router={router as never} />
+      </QueryClientProvider>,
+    );
+    await screen.findByRole("button", { name: "Start counting" }, { timeout: 5000 });
+    return router;
+  };
+  // Before baseRoutes: the first match wins.
+  const routes = (takes: unknown[] = [], data: unknown = suggestion) => [
+    { method: "GET" as const, path: "/stock-takes", respond: () => takes },
+    ...[10, 15].map((n) => ({ method: "GET" as const, path: `/stock-takes/suggestion?size=${n}&skip=0`, respond: () => data })),
+    { method: "POST" as const, path: "/stock-takes", respond: () => ({ stock_take: take(), warnings: [] }) },
+    ...baseRoutes(),
+  ];
+
+  beforeEach(() => {
+    localStorage.clear();
+    return actAs("phone");
+  });
+
+  it("starts exactly the suggested items at their shelf", async () => {
+    const user = userEvent.setup();
+    const router = await home(routes());
+    expect(screen.getByText("Workshop › Oils rack")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Start counting" }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/stock-takes/1"));
+    expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({
+      location_id: 7,
+      selected_items: [{ material_id: 1, product_id: null, variant_id: null }],
+    });
+  });
+
+  it("remembers the size chosen", async () => {
+    const user = userEvent.setup();
+    await home(routes());
+
+    await user.click(screen.getByRole("button", { name: "More items" }));
+
+    expect(localStorage.getItem("stocksmith-suggestion-size")).toBe("15");
+  });
+
+  it("flags takes waiting for approval while more is due", async () => {
+    const waiting = { ...suggestion, stats: { ...suggestion.stats, waiting_takes: 1 } };
+    await home(routes([take([line({ counted_qty: "8.0000", status: "counted" })], { difference_count: 1 })], waiting));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("1 stock take is waiting");
+    expect(screen.getByText("⚑ Waiting for approval")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start counting" })).toBeEnabled();
   });
 });

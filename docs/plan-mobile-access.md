@@ -109,6 +109,8 @@ No page errors on the pages loaded. Saving data from a second device was not exe
   the lines edited there.
 - ✅ Phone home screen (2026-12-27): phones see only phone-designed screens (stock take so far).
   Add later screens to `components/phone/PhoneShell.tsx`.
+- ✅ Tablet layout and suggested stock takes (2026-12-27). Tablets now mirror the phone's screens,
+  with extras the space allows (`hooks/useDevice.ts` decides which layout).
 
 ## Onboarding and docs impact (when built)
 

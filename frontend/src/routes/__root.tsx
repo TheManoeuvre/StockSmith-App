@@ -19,7 +19,7 @@ import { NotificationCenter } from "../components/common/NotificationCenter";
 import { DevEditionBanner } from "../components/common/DevEditionBanner";
 import { MaintenanceOverlay } from "../components/common/MaintenanceOverlay";
 import { PhoneShell } from "../components/phone/PhoneShell";
-import { useIsPhone } from "../hooks/useIsPhone";
+import { useDevice } from "../hooks/useDevice";
 import { BusinessTypePicker } from "../components/onboarding/BusinessTypePicker";
 import { SampleWorkspaceBanner } from "../components/onboarding/SampleWorkspace";
 import { UnsavedChangesDialog } from "../components/common/UnsavedChangesDialog";
@@ -60,7 +60,8 @@ function RootShell() {
   // quantity on every page reads from. Mounted here so it is populated app-wide.
   useMaterialUnits();
   const guard = useUnsavedChangesGuard();
-  const isPhone = useIsPhone();
+  // Phones and tablets get the touch screens; the desktop app and mouse browsers the full app.
+  const touch = useDevice().kind !== "desktop";
   const navigate = useNavigate();
   // The tray's "Check for updates". Settings > About doesn't need the backend, so this works
   // even while the Reconnecting overlay is up (the overlay stands down on /settings).
@@ -84,13 +85,13 @@ function RootShell() {
   // carries its own confirmation.
   return (
     <GuardProvider guard={guard}>
-      {isPhone ? <PhoneShell /> : <RootChrome />}
+      {touch ? <PhoneShell /> : <RootChrome />}
       <UnsavedChangesDialog {...guard.dialogProps} />
       {/* App-wide for the same reason the guard is: a restore on the host locks out every page,
           not just Settings. */}
       <MaintenanceOverlay />
       {/* First launch only: "what do you make?". Renders nothing once chosen. */}
-      {!isPhone && <BusinessTypePicker />}
+      {!touch && <BusinessTypePicker />}
     </GuardProvider>
   );
 }

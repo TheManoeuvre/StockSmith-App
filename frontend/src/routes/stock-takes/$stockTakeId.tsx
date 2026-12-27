@@ -18,7 +18,7 @@ import {
   groupLines,
 } from "../../components/stockTakes/groupLines";
 import { PhoneTakeClosed } from "../../components/stockTakes/PhoneTakeClosed";
-import { PhoneCountScreen } from "../../components/stockTakes/PhoneCountScreen";
+import { CountScreen } from "../../components/stockTakes/CountScreen";
 import {
   SlideOverManagedContext,
   useCommittableDirty,
@@ -26,7 +26,7 @@ import {
   useDirtyRegistryApi,
   useManagedSave,
 } from "../../hooks/useDirtyRegistry";
-import { useIsPhone } from "../../hooks/useIsPhone";
+import { useDevice } from "../../hooks/useDevice";
 import { useSiblingNav } from "../../hooks/useSiblingNav";
 import { formatDayMonth, roundQty } from "../../lib/format";
 import { formatAmount } from "../../lib/money";
@@ -77,7 +77,7 @@ function StockTakeDetailPage() {
     // A phone may be counting this take while it is open here.
     refetchInterval: (query) => (query.state.data?.status === "open" ? 5000 : false),
   });
-  const isPhone = useIsPhone();
+  const device = useDevice();
   const { prevId, nextId } = useSiblingNav(
     ["stock-takes"],
     id,
@@ -208,7 +208,7 @@ function StockTakeDetailPage() {
   }
 
   const isOpen = take.status === "open";
-  if (isPhone) return isOpen ? <PhoneCountScreen take={take} /> : <PhoneTakeClosed />;
+  if (device.kind !== "desktop") return isOpen ? <CountScreen take={take} device={device} /> : <PhoneTakeClosed />;
   // A closed take can still hold flagged lines. They are settled right on the sheet so a
   // just-approved take can be cleared without leaving it; the Unresolved page stays as the
   // cross-take view.

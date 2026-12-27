@@ -3,8 +3,9 @@
 You can open StockSmith in the browser on a phone or tablet while it keeps running on your
 computer. Your data stays on the computer.
 
-A tablet shows the same app as your computer. A phone shows a simpler home screen with only the jobs
-designed for it: for now, [counting stock](#count-stock-on-your-phone).
+Phones and tablets show a simple home screen with only the jobs designed for touch: for now,
+[counting stock](#count-stock-on-your-phone). The full app stays on your computer (and in a browser
+you use with a mouse).
 
 ## Before you start
 
@@ -24,7 +25,8 @@ The code contains your password, so don't share a picture of it.
 
 ## Count stock on your phone
 
-1. On the computer, open **Stock Take** and click **Start stock take**.
+1. Start a stock take: on the computer, open **Stock Take** and click **Start stock take**, or use a
+   [suggested one](#suggested-stock-takes) from your phone.
 2. On your phone, tap the stock take on the home screen.
 3. Walk the shelves. Type what you find in the box beside each item. **Expected** is what
    StockSmith thinks is there.
@@ -37,6 +39,32 @@ fewer you found than expected.
 Each count saves as you type, so you can lock your phone or stop halfway and carry on later.
 A box left empty means "not counted" and leaves that item alone; type **0** if there's none.
 If a count shows **Not saved**, check your Wi-Fi and tap **Try again**.
+
+Use **Not counted** to see what's left, and **Differences** to check anything that didn't match.
+
+## Suggested stock takes
+
+The home screen offers a small stock take you can start there and then, to get through counting a bit
+at a time. It picks:
+
+1. **What's due**, grouped by shelf where an item is all kept in one place, otherwise by category.
+2. If nothing is due, stock on **open orders** and materials **running out soonest**, leaving out
+   anything counted in the last week.
+3. Failing that, **whatever is due next**.
+
+Change **How many items** (10 to start with), or tap **Suggest something else**. Items already on an
+open stock take are left out, so you don't have to approve one before starting another. A red flag
+reminds you when finished takes are waiting for approval and more is still due. How often items fall
+due is set under **Settings**, **Stock counts**.
+
+## Counting on a tablet
+
+A tablet has the same screens with more on them: a list of categories down the side with your
+progress, and on the home screen a summary of what's due. Turn it **sideways** and you also get:
+
+- a **number pad**, so the keyboard never covers the list;
+- details of the selected item: where it's kept, when it was last counted and how fast you use it;
+- **Same as expected**, to fill in the expected figure with one tap, and **Next** to move on.
 
 ## If your device asks you to connect again
 

@@ -16,7 +16,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **Use StockSmith on a phone or tablet on your home network.** Turn on Settings → Connection →
   Allow access from my network, restart, and scan the code with your device. Off by default. A
-  tablet shows the full app; a phone shows a home screen with the jobs designed for it.
+  Phones and tablets show a home screen with the jobs designed for touch.
+- **Suggested stock takes.** Start a small count of what's due straight from your phone or tablet.
+- **Tablet counting.** Categories down the side, and in landscape a number pad and item details.
 - **Count stock from your phone.** An open stock take becomes a simple scrolling list on a
   phone, and each count saves as you type it.
 - **Restore from a file.** Pick a backup zip from anywhere on your computer.

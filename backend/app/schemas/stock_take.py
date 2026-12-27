@@ -150,6 +150,8 @@ class StockTakeRead(BaseModel):
     progress_status: StockTakeProgress
     line_count: int
     counted_count: int
+    # Lines counted as something other than expected.
+    difference_count: int
     # Rows that got a count on the sheet and were carried through — counted, applied, or
     # flagged. Unlike counted_count this survives approval, so a closed take's progress
     # still reads "37 / 40" rather than snapping back to zero once the counted lines move
