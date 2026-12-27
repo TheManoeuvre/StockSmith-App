@@ -45,9 +45,28 @@ data and the onboarding checklist (`plan-onboarding.md`).
 
 A true **reorder quantity** (how much to buy) may be wanted later, as a separate field.
 
+## Agreed since
+
+- Finished products get top-ups too, and can always be split.
+- One location may feed several others.
+- A muted row returns when the suggested move grows or the source runs low.
+
+## Stock arriving at a full location (proposed, not yet agreed)
+
+Builds, receipts, returns, cancellations and manual increases offer a split, which can be edited:
+
+1. Units that open orders are short of go to **Awaiting dispatch**.
+2. Then the usual location, up to its limit.
+3. Then that location's top-up source.
+4. Anything left stays Unassigned.
+
+**Awaiting dispatch** is built in, has no limit, is never a top-up source or destination, and is
+taken from first when the order ships. A cancelled order's units need putting away again.
+
+Items kept in one place follow their stock automatically today (`plan-locations.md` §5.1), so a
+limit has to change that: the overflow goes to the source, or stays Unassigned.
+
 ## Still open
 
-- What brings back a muted row? Proposed: the suggested move grows, or the source runs low.
-- Can one location feed two places, or is it always a straight line? Assumed straight.
-- Do finished products need this? If so, assumed they can always be split.
+- Can a limit be exceeded by hand? Proposed: warn, but allow. A count is never blocked.
 - A setup where a whole pack can never fit (holds 1 roll, tops up at half) needs a warning.
