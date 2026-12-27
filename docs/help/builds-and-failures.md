@@ -48,7 +48,8 @@ text). A Required product's rows always need their own unit.
 A row that needs its own unit is never filled from blank stock automatically.
 
 Photos a buyer uploaded show as a row of thumbnails numbered **#1**, **#2** and so on, on the order
-row and in the **Build for** list; click one on the order to open it. They load from the marketplace's link, so they need an internet
+row and in the **Build for** list. Click a picture to copy its link; on the order, click its number to
+open it full size. They load from the marketplace's link, so they need an internet
 connection. A file that isn't a picture shows as a box marked **file**. The copy button next to the text copies
 only the buyer's words, not the photo links.
 

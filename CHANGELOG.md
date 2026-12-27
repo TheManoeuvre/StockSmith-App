@@ -16,7 +16,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **Personalised products.** Set a product's Personalisation to None, Optional or Required. Record a
   build lets you choose which order you're building for, showing the order number, platform and
-  buyer's text. Uploaded photos show as thumbnails on the order and in that list, and the copy button takes only the
+  buyer's text. Uploaded photos show as thumbnails on the order and in that list (click one to copy its link), and the copy button takes only the
   buyer's words. Optional products can also be personalised from blank stock, and finished units can
   be moved between orders.
 

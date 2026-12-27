@@ -1,38 +1,50 @@
 import { useState } from "react";
+import { copyText } from "../../lib/clipboard";
 import { separateFiles } from "../../lib/personalization";
 
 /** An uploaded file as a small picture, loaded from its link and never saved by StockSmith.
- *  Anything that won't load as an image stays as "file N". */
+ *  Clicking it copies the link; anything that won't load as an image is a box marked "file". */
 function FileThumbnail({ url, index, linked }: { url: string; index: number; linked: boolean }) {
   const [failed, setFailed] = useState(false);
-  const content = (
-    <>
-      {failed ? (
-        <span className="flex h-10 w-10 items-center justify-center rounded border border-slate-200">file</span>
-      ) : (
-        <img
-          src={url}
-          alt={`file ${index}`}
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          onError={() => setFailed(true)}
-          className="h-10 w-10 max-w-none rounded border border-slate-200 object-cover"
-        />
-      )}
-      <span className="text-[10px] leading-tight">#{index}</span>
-    </>
-  );
-  const layout = "flex shrink-0 flex-col items-center";
-  if (!linked) return <span className={layout}>{content}</span>;
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    await copyText(url);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1200);
+  };
   return (
-    <a href={url} target="_blank" rel="noreferrer" title={url} className={`${layout} text-blue-600`}>
-      {content}
-    </a>
+    <span className="flex shrink-0 flex-col items-center">
+      <button type="button" onClick={copy} aria-label={`Copy link to file ${index}`} title="Copy link">
+        {failed ? (
+          <span className="flex h-10 w-10 items-center justify-center rounded border border-slate-200">file</span>
+        ) : (
+          <img
+            src={url}
+            alt={`file ${index}`}
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            onError={() => setFailed(true)}
+            className="h-10 w-10 max-w-none rounded border border-slate-200 object-cover"
+          />
+        )}
+      </button>
+      <span className="text-[10px] leading-tight" aria-live="polite">
+        {copied ? (
+          <span className="text-green-600">Copied</span>
+        ) : linked ? (
+          <a href={url} target="_blank" rel="noreferrer" title="Open full size" className="text-blue-600 underline">
+            #{index}
+          </a>
+        ) : (
+          `#${index}`
+        )}
+      </span>
+    </span>
   );
 }
 
 /** Buyer personalisation: their text, then any uploaded files as a row of numbered thumbnails.
- *  Pass linked={false} inside something already clickable, such as a picker option. */
+ *  Pass linked={false} inside a picker option, where the numbers shouldn't open anything. */
 export function PersonalisationText({ text, linked = true }: { text: string; linked?: boolean }) {
   const { text: words, files } = separateFiles(text);
   return (
