@@ -107,6 +107,8 @@ No page errors on the pages loaded. Saving data from a second device was not exe
 - ✅ Slice 1 confirmed on a real PC and iPhone (2026-12-27).
 - ✅ Slice 2: phone count screen, saving each count as typed; the desktop sheet now saves only
   the lines edited there.
+- ✅ Phone home screen (2026-12-27): phones see only phone-designed screens (stock take so far).
+  Add later screens to `components/phone/PhoneShell.tsx`.
 
 ## Onboarding and docs impact (when built)
 

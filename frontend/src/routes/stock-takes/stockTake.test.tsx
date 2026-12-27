@@ -25,6 +25,7 @@ vi.mock("../../lib/tauri", () => ({
   saveFileTo: () => Promise.resolve(null),
   restartApp: () => Promise.resolve(),
   backendHostname: () => Promise.resolve("127.0.0.1"),
+  isDesktopApp: () => false,
 }));
 
 const { setRoutes, setFetchResponder, calls, fetchCalls } =
@@ -536,8 +537,35 @@ describe("count screen on a phone", () => {
     await user.tab();
 
     await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ counted_qty: "8", notes: null }));
-    expect(await screen.findByText("Saved")).toBeInTheDocument();
+    expect(await screen.findByText("All saved")).toBeInTheDocument();
     expect(screen.getByText("1 of 1")).toBeInTheDocument();
+  });
+
+  it("marks a match, a shortfall and a surplus", async () => {
+    setRoutes(
+      baseRoutes(
+        take([
+          line({ counted_qty: "10.0000", status: "counted" }),
+          line({ id: 2, name: "White Resin", counted_qty: "7.0000", status: "counted" }),
+          line({ id: 3, name: "Red Resin", counted_qty: "12.0000", status: "counted" }),
+        ]),
+      ),
+    );
+    await renderAt("/stock-takes/1");
+
+    expect(screen.getByRole("img", { name: "Matches expected" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "3 fewer than expected" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "2 more than expected" })).toBeInTheDocument();
+  });
+
+  it("says to approve on the computer once everything is counted", async () => {
+    const user = userEvent.setup();
+    await renderAt("/stock-takes/1");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+    await user.type(screen.getByRole("spinbutton"), "8");
+
+    expect(screen.getByRole("status")).toHaveTextContent("approve this on your computer");
   });
 
   it("offers to try again when a count can't be saved", async () => {
@@ -550,5 +578,35 @@ describe("count screen on a phone", () => {
 
     expect(await screen.findByRole("button", { name: /Try again/ })).toBeInTheDocument();
     expect(screen.getByRole("spinbutton")).toHaveValue(8);
+  });
+});
+
+describe("phone home", () => {
+  beforeEach(() => {
+    window.matchMedia = (() => ({
+      matches: true,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    setRoutes([
+      { method: "GET" as const, path: "/stock-takes", respond: () => [take(), take([line()], { id: 2, status: "closed" })] },
+    ]);
+    return () => {
+      delete (window as { matchMedia?: unknown }).matchMedia;
+    };
+  });
+
+  it.each(["/", "/orders", "/settings"])("shows only the open stock takes at %s", async (path) => {
+    const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: [path] }) });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <RouterProvider router={router as never} />
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByRole("link", { name: /Stock take #1/ }, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Stock take #2/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Orders" })).not.toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/");
   });
 });

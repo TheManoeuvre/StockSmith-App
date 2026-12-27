@@ -17,6 +17,7 @@ import {
   groupLabel,
   groupLines,
 } from "../../components/stockTakes/groupLines";
+import { PhoneTakeClosed } from "../../components/stockTakes/PhoneTakeClosed";
 import { PhoneCountScreen } from "../../components/stockTakes/PhoneCountScreen";
 import {
   SlideOverManagedContext,
@@ -207,7 +208,7 @@ function StockTakeDetailPage() {
   }
 
   const isOpen = take.status === "open";
-  if (isPhone && isOpen) return <PhoneCountScreen take={take} />;
+  if (isPhone) return isOpen ? <PhoneCountScreen take={take} /> : <PhoneTakeClosed />;
   // A closed take can still hold flagged lines. They are settled right on the sheet so a
   // just-approved take can be cleared without leaving it; the Unresolved page stays as the
   // cross-take view.
