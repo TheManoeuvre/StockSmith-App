@@ -15,7 +15,7 @@ import logging
 
 from app.db import async_session_factory
 from app.models.listing import ListingPlatform
-from app.services import notification_alerts
+from app.services import notification_alerts, top_ups
 from app.services.notification_summary import maybe_fire_order_summary
 from app.services.stock_take_reminder import maybe_fire_stock_take_reminder
 from app.services.notifications import flush_digest, get_notification_settings
@@ -34,6 +34,8 @@ async def _tick() -> None:
         await notification_alerts.check_pending_order_threshold(session)
         for platform in (ListingPlatform.etsy, ListingPlatform.ebay, ListingPlatform.square):
             await notification_alerts.check_platform_api_usage_alerts(session, platform)
+
+        await top_ups.check_reminder(session)  # before the flush, so it can go in this digest
 
         await flush_digest(session)
 

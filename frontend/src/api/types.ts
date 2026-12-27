@@ -61,7 +61,8 @@ export interface Material {
   manufacturer_name: string | null;
   default_supplier_id: number | null;
   default_supplier_name: string | null;
-  typical_reorder_qty: string | null;
+  pack_size: string | null;
+  can_split?: boolean;
   product_url: string | null;
   image_path: string | null;
   image_original_filename: string | null;

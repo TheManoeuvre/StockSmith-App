@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ordersApi } from "../../api/orders";
 import type { OrderLine } from "../../api/types";
+import { PutAwayModal } from "../locations/PutAwayModal";
 import { ErrorBanner } from "../common/ErrorBanner";
 import { Modal } from "../common/Modal";
 
@@ -45,11 +46,31 @@ export function BuildAndAllocateDialog({ line, onClose }: { line: OrderLine; onC
       for (const key of ["orders", "order-counts", "products", "materials", "dashboard-summary", "notifications"]) {
         queryClient.invalidateQueries({ queryKey: [key] });
       }
-      onClose();
+      // Offer somewhere for the new units to go; this row's share is for the order.
+      if (builtNum > 0 && line.product_id != null) setPutAway(true);
+      else onClose();
     },
   });
+  const [putAway, setPutAway] = useState(false);
 
   const name = `${line.product_name ?? "this product"}${line.variant_name ? ` (${line.variant_name})` : ""}`;
+
+  if (putAway) {
+    return (
+      <PutAwayModal
+        title="Where did these go?"
+        items={[
+          {
+            ref: { product_id: line.product_id, variant_id: line.variant_id },
+            name,
+            qty: builtNum,
+            forOrders: Math.min(builtNum, preview?.shortfall ?? builtNum),
+          },
+        ]}
+        onClose={onClose}
+      />
+    );
+  }
 
   return (
     <Modal

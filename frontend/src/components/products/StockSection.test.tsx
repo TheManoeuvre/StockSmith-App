@@ -12,7 +12,7 @@ const productsApi = {
 const buildsApi = { create: vi.fn() };
 const stockAdjustmentsApi = { create: vi.fn() };
 const listMaterials = vi.fn();
-const locationsApi = { tree: vi.fn(), storedIn: vi.fn(), place: vi.fn() };
+const locationsApi = { tree: vi.fn(), storedIn: vi.fn(), previewSplit: vi.fn(), applySplit: vi.fn() };
 const listSubstitutes = vi.fn();
 
 vi.mock("../../api/locations", async (importOriginal) => ({
@@ -177,9 +177,7 @@ describe("StockSection put-away after a build", () => {
       locations: [{ id: 1, parent_id: null, name: "Shelf", code: "LOC-000001", archived: false }],
       total_locations: 1,
     });
-    locationsApi.storedIn.mockResolvedValue({
-      name: "Candle", unit: "each", total: "15", placed: "0", unassigned: "15", drift: "0", follows_stock: false, replenish: null, placements: [],
-    });
+    locationsApi.previewSplit.mockResolvedValue([{ material_id: null, product_id: 1, variant_id: null, name: "Candle", unit: "each", qty: "3", ask: true, unplaced_item: true, rows: [{ location_id: null, qty: "3", kind: "usual" }] }]);
   });
 
   it("asks where the units just built went", async () => {

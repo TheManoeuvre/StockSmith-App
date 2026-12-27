@@ -12,6 +12,26 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **Putting new stock away** now comes filled in: waiting orders first (in a new **Awaiting Orders**
+  location), then the usual place up to its limit, then overflow. You confirm it.
+
+### Added
+
+- **A daily top-up reminder** in your notification digest, and **Skip** on each suggested top-up,
+  with **Remind me again** ticked by default.
+- **Location limits and top-ups.** Say how much of an item a location holds and where to refill it
+  from, and the new **Top-ups** list on the Locations page shows what to move. Set it with **Set a
+  limit** in an item's Stored in section. Untick **Can be split** on materials that only move as whole
+  packs.
+
+### Changed
+
+- **"Typical reorder qty" on a material is now called "Pack size".** It works as before and your
+  values are kept. In the materials CSV the column is now `pack_size`; files exported earlier still
+  import.
+
 ## [0.31.0] - 2026-12-20
 
 ### Changed

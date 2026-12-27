@@ -149,7 +149,7 @@ _FILL_IF_EMPTY = (
     "manufacturer_id",
     "colour_id",
     "material_type_id",
-    "typical_reorder_qty",
+    "pack_size",
     "abc_class",
     "stock_take_interval_days",
 )
