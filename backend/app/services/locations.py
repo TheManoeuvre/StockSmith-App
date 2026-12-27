@@ -9,11 +9,11 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.location import Location, PlacementEvent, StockPlacement
+from app.models.location import Location, PlacementEvent, StockLimit, StockPlacement
 from app.models.product import Product
 
 MAX_RANGE_LOCATIONS = 500
@@ -405,6 +405,12 @@ async def set_archived(session: AsyncSession, location_id: int, archived: bool) 
         # Only inactive products can still point here; don't leave them aimed at an archived place.
         await session.execute(
             update(Product).where(Product.default_location_id == location_id).values(default_location_id=None)
+        )
+        await session.execute(delete(StockLimit).where(StockLimit.location_id == location_id))
+        await session.execute(
+            update(StockLimit)
+            .where(StockLimit.source_location_id == location_id)
+            .values(source_location_id=None, top_up_at=None)
         )
         location.archived_at = datetime.now(timezone.utc)
     else:

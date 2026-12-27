@@ -22,7 +22,7 @@ from decimal import Decimal
 from sqlalchemy import event, select
 from sqlalchemy.orm import Session, attributes
 
-from app.models.location import PlacementEvent, PlacementEventKind, StockPlacement
+from app.models.location import PlacementEvent, PlacementEventKind, StockLimit, StockPlacement
 from app.models.product import Product
 from app.models.variant import ProductVariant
 
@@ -63,12 +63,12 @@ class ItemRef:
     product_id: int | None = None
     variant_id: int | None = None
 
-    def owner_filters(self):
+    def owner_filters(self, model=StockPlacement):
         if self.material_id is not None:
-            return (StockPlacement.material_id == self.material_id,)
+            return (model.material_id == self.material_id,)
         if self.variant_id is not None:
-            return (StockPlacement.product_id == self.product_id, StockPlacement.variant_id == self.variant_id)
-        return (StockPlacement.product_id == self.product_id, StockPlacement.variant_id.is_(None))
+            return (model.product_id == self.product_id, model.variant_id == self.variant_id)
+        return (model.product_id == self.product_id, model.variant_id.is_(None))
 
     def event_fields(self) -> dict:
         return {"material_id": self.material_id, "product_id": self.product_id, "variant_id": self.variant_id}
@@ -130,6 +130,10 @@ def apply_stock_delta(session: Session, item: ItemRef, delta: Decimal, reason: s
             remaining -= take
     elif len(placements) == 1:
         placement = placements[0]
+        # Whatever doesn't fit stays Unassigned: the stock change itself must never fail.
+        delta = _fits(session, item, placement.location_id, Decimal(placement.qty or 0), delta)
+        if delta <= 0:
+            return
         placement.qty = Decimal(placement.qty or 0) + delta
         session.add(
             PlacementEvent(
@@ -142,6 +146,14 @@ def apply_stock_delta(session: Session, item: ItemRef, delta: Decimal, reason: s
         )
 
 
+def _fits(session: Session, item: ItemRef, location_id: int, held: Decimal, adding: Decimal) -> Decimal:
+    """How much of ``adding`` the location's limit for this item has room for."""
+    limit = session.execute(
+        select(StockLimit.max_qty).where(StockLimit.location_id == location_id, *item.owner_filters(StockLimit))
+    ).scalar_one_or_none()
+    return adding if limit is None else min(adding, max(Decimal(limit) - held, Decimal(0)))
+
+
 def _add_at_default(session: Session, item: ItemRef, delta: Decimal, reason: str | None) -> None:
     """A variant with no place of its own is kept wherever its product's default says. The
     placement is made when stock arrives, so an empty variant never fills a location with zeroes."""
@@ -149,6 +161,9 @@ def _add_at_default(session: Session, item: ItemRef, delta: Decimal, reason: str
         select(Product.default_location_id).where(Product.id == item.product_id)
     ).scalar_one_or_none()
     if default is None:
+        return
+    delta = _fits(session, item, default, Decimal(0), delta)
+    if delta <= 0:
         return
     session.add(StockPlacement(location_id=default, qty=delta, is_primary=True, **item.event_fields()))
     session.add(

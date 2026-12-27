@@ -31,17 +31,13 @@ Set per item **and** location:
 
 ## Build phases
 
-Each phase is usable on its own.
-
 | Phase | What you get | Status |
 |---|---|---|
-| 1. Pack size | "Typical reorder qty" renamed to "Pack size". Older CSV files still import. | **Built** |
-| 2. Limits and list | "Holds at most", "top up when down to" and "top up from" per item and location, the **Can be split** setting, and the list of suggested moves with confirm, adjust and skip. All links are manual. | Waiting on the questions below |
-| 3. Daily digest | One notification counting the moves due, and **Remind me again** on skip. | Not started |
-| 4. Automatic links and chains | Links that move stock themselves, and multi-step chains. | Not started |
-
-Phases 2 to 4 each need their own help page updates (`docs/help/locations.md`) and a look at sample
-data and the onboarding checklist (`plan-onboarding.md`).
+| 1. Pack size | "Typical reorder qty" renamed to "Pack size". | **Built** |
+| 2. Limits and list | Limits per item and location (hard block), **Can be split**, and the Top-ups list with an editable amount. All moves are confirmed by hand. | **Built** |
+| 3. Arriving stock | Split builds, receipts and returns across Awaiting Orders, then the usual place, then overflow. | Not started |
+| 4. Daily digest | One notification, with skip and **Remind me again**. | Not started |
+| 5. Automatic links | Links that move stock themselves. | Not started |
 
 A true **reorder quantity** (how much to buy) may be wanted later, as a separate field.
 
@@ -51,22 +47,22 @@ A true **reorder quantity** (how much to buy) may be wanted later, as a separate
 - One location may feed several others.
 - A muted row returns when the suggested move grows or the source runs low.
 
-## Stock arriving at a full location (proposed, not yet agreed)
+## Stock arriving (agreed, phase 3)
 
 Builds, receipts, returns, cancellations and manual increases offer a split, which can be edited:
 
-1. Units that open orders are short of go to **Awaiting dispatch**.
+1. Units that open orders are short of go to **Awaiting Orders**.
 2. Then the usual location, up to its limit.
 3. Then that location's top-up source.
 4. Anything left stays Unassigned.
 
-**Awaiting dispatch** is built in, has no limit, is never a top-up source or destination, and is
+**Awaiting Orders** is built in, has no limit, is never a top-up source or destination, and is
 taken from first when the order ships. A cancelled order's units need putting away again.
 
 Items kept in one place follow their stock automatically today (`plan-locations.md` §5.1), so a
 limit has to change that: the overflow goes to the source, or stays Unassigned.
 
-## Still open
+## Decided 27 December 2026
 
-- Can a limit be exceeded by hand? Proposed: warn, but allow. A count is never blocked.
-- A setup where a whole pack can never fit (holds 1 roll, tops up at half) needs a warning.
+- A limit blocks. If the location can hold more, change the limit. A stock count is never blocked.
+- Deliveries are split the same way as builds.

@@ -11,6 +11,8 @@ from app.schemas.location import (
     ItemRefIn,
     ItemSummaryRead,
     KeepVariantsRequest,
+    LimitRead,
+    LimitRequest,
     LocationCreate,
     LocationDetailRead,
     LocationRead,
@@ -28,10 +30,11 @@ from app.schemas.location import (
     PutAwayPreference,
     ReplenishRead,
     StoredInRead,
+    TopUpRead,
     VariantStoredRead,
 )
 from app.services import locations as locs
-from app.services import placements
+from app.services import placements, top_ups
 from app.services.locations_csv import export_locations_csv, import_locations_csv
 from app.services.placement_hooks import ItemRef
 
@@ -287,6 +290,42 @@ async def item_summaries(session: AsyncSession = Depends(get_db)) -> list[ItemSu
         )
         for s in (await placements.summaries(session)).values()
     ]
+
+
+@placements_router.get("/limits", response_model=list[LimitRead])
+async def item_limits(
+    material_id: int | None = Query(None),
+    product_id: int | None = Query(None),
+    variant_id: int | None = Query(None),
+    session: AsyncSession = Depends(get_db),
+) -> list[LimitRead]:
+    views = await top_ups.item_limits(session, ItemRef(material_id, product_id, variant_id))
+    return [LimitRead.model_validate(v) for v in views]
+
+
+@placements_router.put("/limits", response_model=LimitRead)
+async def set_limit(payload: LimitRequest, session: AsyncSession = Depends(get_db)) -> LimitRead:
+    view = await top_ups.set_limit(
+        session,
+        _ref(payload),
+        payload.location_id,
+        payload.max_qty,
+        payload.top_up_at,
+        payload.source_location_id,
+    )
+    return LimitRead.model_validate(view)
+
+
+@placements_router.delete("/limits/{limit_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_limit(limit_id: int, session: AsyncSession = Depends(get_db)) -> Response:
+    await top_ups.delete_limit(session, limit_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@placements_router.get("/top-ups", response_model=list[TopUpRead])
+async def list_top_ups(session: AsyncSession = Depends(get_db)) -> list[TopUpRead]:
+    """Suggested moves. Confirming one is an ordinary ``POST /placements/move``."""
+    return [TopUpRead.model_validate(t) for t in await top_ups.suggestions(session)]
 
 
 @placements_router.post("", status_code=status.HTTP_201_CREATED, response_model=PlacementRead)

@@ -38,6 +38,7 @@ MATERIALS_CSV_FIELDS = [
     "manufacturer_name",
     "default_supplier_name",
     "pack_size",
+    "can_split",
     "is_active",
     "product_url",
 ]
@@ -177,6 +178,7 @@ async def export_materials_csv(session: AsyncSession) -> str:
                 "manufacturer_name": manufacturer_names.get(m.manufacturer_id, "") if m.manufacturer_id else "",
                 "default_supplier_name": supplier_names.get(m.default_supplier_id, "") if m.default_supplier_id else "",
                 "pack_size": str(m.pack_size) if m.pack_size is not None else "",
+                "can_split": "true" if m.can_split else "false",
                 "is_active": "true" if m.is_active else "false",
                 "product_url": m.product_url or "",
             }
@@ -259,6 +261,7 @@ async def import_materials_csv(session: AsyncSession, content: bytes) -> dict:
                     manufacturer_id=manufacturer_id,
                     default_supplier_id=default_supplier_id,
                     pack_size=pack_size,
+                    can_split=_parse_bool(row.get("can_split"), default=True),
                     is_active=is_active,
                     product_url=row.get("product_url") or None,
                 )
@@ -288,6 +291,8 @@ async def import_materials_csv(session: AsyncSession, content: bytes) -> dict:
                 existing.manufacturer_id = manufacturer_id
                 existing.default_supplier_id = default_supplier_id
                 existing.pack_size = pack_size
+                # Blank or absent leaves it alone, so an older file never flips it.
+                existing.can_split = _parse_bool(row.get("can_split"), default=existing.can_split)
                 existing.is_active = is_active
                 existing.product_url = row.get("product_url") or None
                 if target_qty is not None and target_qty != Decimal(existing.current_qty):

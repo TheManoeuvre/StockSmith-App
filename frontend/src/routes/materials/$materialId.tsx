@@ -110,6 +110,7 @@ interface MaterialDetailsForm {
   defaultSupplier: string;
   defaultSupplierId: number | null;
   packSize: string;
+  canSplit: boolean;
   reorderThreshold: string;
   abcClass: ABCClass | null;
   stockTakeIntervalDays: string;
@@ -129,6 +130,7 @@ const EMPTY_MATERIAL_DETAILS: MaterialDetailsForm = {
   defaultSupplier: "",
   defaultSupplierId: null,
   packSize: "",
+  canSplit: true,
   reorderThreshold: "0",
   abcClass: null,
   stockTakeIntervalDays: "",
@@ -264,6 +266,7 @@ function MaterialDetail() {
             defaultSupplier: material.default_supplier_name ?? "",
             defaultSupplierId: material.default_supplier_id,
             packSize: qtyInputValue(material.pack_size, material.unit),
+            canSplit: material.can_split ?? true,
             reorderThreshold: qtyInputValue(material.reorder_threshold, material.unit),
             abcClass: material.abc_class,
             stockTakeIntervalDays:
@@ -301,6 +304,7 @@ function MaterialDetail() {
     defaultSupplier,
     defaultSupplierId,
     packSize,
+    canSplit,
     reorderThreshold,
     abcClass,
     stockTakeIntervalDays,
@@ -362,6 +366,7 @@ function MaterialDetail() {
         manufacturer_id: resolvedManufacturerId,
         default_supplier_id: resolvedSupplierId,
         pack_size: packSize || null,
+        can_split: canSplit,
         product_url: productUrl || null,
         abc_class: abcClass,
         stock_take_interval_days:
@@ -931,6 +936,18 @@ function MaterialDetail() {
                       />
                       <span className="text-sm text-slate-400">{unit}</span>
                     </div>
+                  </FieldRow>
+                  <FieldRow label="Can be split">
+                    <label className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={canSplit}
+                        onChange={(e) => setField("canSplit", e.target.checked)}
+                      />
+                      <span className="text-slate-500">
+                        Top-ups can move part of a pack. Untick for things like filament spools.
+                      </span>
+                    </label>
                   </FieldRow>
                   {/* Read-only — the weighted-average cost only moves via purchases and
                       adjustments, never a direct edit here. */}

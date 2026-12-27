@@ -130,6 +130,49 @@ class StockPlacement(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class StockLimit(Base):
+    """How much of one item one location can hold, and optionally where to top it up from
+    (docs/plan-location-top-ups.md). The maximum is a hard limit on putting stock in."""
+
+    __tablename__ = "stock_limits"
+    __table_args__ = (
+        CheckConstraint("max_qty > 0", name="ck_stock_limits_max_positive"),
+        CheckConstraint(
+            "(material_id IS NOT NULL AND product_id IS NULL AND variant_id IS NULL)"
+            " OR (material_id IS NULL AND product_id IS NOT NULL)",
+            name="ck_stock_limits_one_owner",
+        ),
+        UniqueConstraint("location_id", "material_id", name="uq_stock_limits_location_material"),
+        UniqueConstraint("location_id", "product_id", "variant_id", name="uq_stock_limits_location_variant"),
+        Index(
+            "uq_stock_limits_location_product",
+            "location_id",
+            "product_id",
+            unique=True,
+            sqlite_where=text("variant_id IS NULL AND product_id IS NOT NULL"),
+            postgresql_where=text("variant_id IS NULL AND product_id IS NOT NULL"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    location_id: Mapped[int] = mapped_column(ForeignKey("locations.id", ondelete="CASCADE"), nullable=False, index=True)
+    material_id: Mapped[int | None] = mapped_column(
+        ForeignKey("materials.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    product_id: Mapped[int | None] = mapped_column(
+        ForeignKey("products.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    variant_id: Mapped[int | None] = mapped_column(
+        ForeignKey("product_variants.id", ondelete="CASCADE"), nullable=True
+    )
+    max_qty: Mapped[float] = mapped_column(Numeric(14, 4), nullable=False)
+    # Both set, or neither: a limit without them only caps the location.
+    top_up_at: Mapped[float | None] = mapped_column(Numeric(14, 4), nullable=True)
+    source_location_id: Mapped[int | None] = mapped_column(
+        ForeignKey("locations.id", ondelete="SET NULL"), nullable=True
+    )
+
+
 class PutAwayOptOut(Base):
     """"Don't ask me where this one goes." Only items with no place are ever opted out; giving the
     item a place removes the row, so the choice never outlives the reason for it."""

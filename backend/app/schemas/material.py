@@ -28,6 +28,7 @@ class MaterialBase(BaseModel):
     manufacturer_id: int | None = None
     default_supplier_id: int | None = None
     pack_size: Decimal | None = None
+    can_split: bool = True
     product_url: str | None = None
     # NULL means "inherit" for both — see services/abc.py. Deliberately settable on
     # create/update while last_stock_take_at is not: the count date is written only by an
@@ -62,6 +63,7 @@ class MaterialUpdate(BaseModel):
     manufacturer_id: int | None = None
     default_supplier_id: int | None = None
     pack_size: Decimal | None = None
+    can_split: bool | None = None
     product_url: str | None = None
     abc_class: ABCClass | None = None
     stock_take_interval_days: int | None = Field(default=None, gt=0)

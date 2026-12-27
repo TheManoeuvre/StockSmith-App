@@ -205,3 +205,41 @@ class KeepVariantsRequest(BaseModel):
     variant_ids: list[int] = Field(min_length=1)
     # None means the product's default.
     location_id: int | None = None
+
+
+class LimitRequest(ItemRefIn):
+    location_id: int
+    max_qty: Decimal
+    # Both, or neither for a limit that only caps the location.
+    top_up_at: Decimal | None = None
+    source_location_id: int | None = None
+
+
+class LimitRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    location_id: int
+    location_path: list[str]
+    max_qty: Decimal
+    top_up_at: Decimal | None
+    source_location_id: int | None
+    source_path: list[str] | None
+    warning: str | None = None
+
+
+class TopUpRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    material_id: int | None
+    product_id: int | None
+    variant_id: int | None
+    name: str
+    unit: str
+    from_location_id: int
+    from_path: list[str]
+    to_location_id: int
+    to_path: list[str]
+    held: Decimal
+    max_qty: Decimal
+    qty: Decimal

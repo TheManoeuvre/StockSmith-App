@@ -62,6 +62,7 @@ export interface Material {
   default_supplier_id: number | null;
   default_supplier_name: string | null;
   pack_size: string | null;
+  can_split?: boolean;
   product_url: string | null;
   image_path: string | null;
   image_original_filename: string | null;

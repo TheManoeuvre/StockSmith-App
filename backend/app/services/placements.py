@@ -12,7 +12,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.location import Location, PlacementEvent, PlacementEventKind, PutAwayOptOut, StockPlacement
+from app.models.location import Location, PlacementEvent, PlacementEventKind, PutAwayOptOut, StockLimit, StockPlacement
 from app.models.material import Material
 from app.models.product import Product
 from app.models.variant import ProductVariant
@@ -79,6 +79,25 @@ async def _validate_qty(session: AsyncSession, item: ItemInfo, qty: Decimal) -> 
             raise _bad("This item is counted in whole units.")
     else:
         await validate_qty_for_unit(session, qty, item.unit, "qty")
+
+
+async def limit_for(session: AsyncSession, ref: ItemRef, location_id: int) -> StockLimit | None:
+    return await session.scalar(
+        select(StockLimit).where(StockLimit.location_id == location_id, *ref.owner_filters(StockLimit))
+    )
+
+
+async def check_room(session: AsyncSession, item: ItemInfo, location_id: int, held_after: Decimal) -> None:
+    """Refuses to put more in a location than its limit for the item. If the real place can hold
+    more, the limit is what's wrong, and the message says so."""
+    limit = await limit_for(session, item.ref, location_id)
+    if limit is None or held_after <= Decimal(limit.max_qty):
+        return
+    nodes = await locs.load_nodes(session)
+    raise _bad(
+        f"{locs.display_path(nodes, location_id)} holds at most {_fmt(Decimal(limit.max_qty))} of {item.name}. "
+        "If it can fit more, change the limit first."
+    )
 
 
 async def item_placements(session: AsyncSession, ref: ItemRef) -> list[StockPlacement]:
@@ -159,8 +178,10 @@ async def stored_in(session: AsyncSession, ref: ItemRef) -> ItemStoredView:
     if primary is not None and primary.qty == 0:
         fullest = max((v for v in views if v.qty > 0), key=lambda v: v.qty, default=None)
         if fullest is not None:
+            limit = await limit_for(session, ref, primary.location_id)
+            qty = fullest.qty if limit is None else min(fullest.qty, Decimal(limit.max_qty))
             replenish = Replenishment(
-                primary.location_id, primary.location_path, fullest.location_id, fullest.location_path, fullest.qty
+                primary.location_id, primary.location_path, fullest.location_id, fullest.location_path, qty
             )
     return ItemStoredView(
         item=item,
@@ -222,6 +243,7 @@ async def place(session: AsyncSession, ref: ItemRef, location_id: int, qty: Deci
             f"Only {_fmt(max(unassigned, ZERO))} of {item.name} is unassigned, so you can’t place {_fmt(qty)}."
         )
     existing = next((r for r in rows if r.location_id == location_id), None)
+    await check_room(session, item, location_id, qty + (Decimal(existing.qty or 0) if existing else ZERO))
     if existing is not None:
         existing.qty = Decimal(existing.qty or 0) + qty
         placement = existing
@@ -259,6 +281,7 @@ async def move_item(
         have = Decimal(source.qty or 0) if source is not None else ZERO
         raise _bad(f"Only {_fmt(have)} of {item.name} is in that location.")
     dest = next((r for r in rows if r.location_id == to_location_id), None)
+    await check_room(session, item, to_location_id, qty + (Decimal(dest.qty or 0) if dest else ZERO))
 
     source.qty = Decimal(source.qty) - qty
     was_primary = source.is_primary
@@ -430,6 +453,7 @@ async def set_default_location(session: AsyncSession, product_id: int, location_
             qty = Decimal(v.current_stock or 0)
             if not rows:
                 if qty > 0:
+                    await check_room(session, await resolve_item(session, ref), location_id, qty)
                     session.add(
                         StockPlacement(location_id=location_id, qty=qty, is_primary=True, **ref.event_fields())
                     )
@@ -437,6 +461,7 @@ async def set_default_location(session: AsyncSession, product_id: int, location_
                     await _forget_opt_out(session, ref)
             elif previous != location_id and _follows(rows, previous):
                 held = Decimal(rows[0].qty or 0)
+                await check_room(session, await resolve_item(session, ref), location_id, held)
                 rows[0].location_id = location_id
                 if held > 0:
                     session.add(_event(ref, PlacementEventKind.move, held, from_id=previous, to_id=location_id))
@@ -459,6 +484,7 @@ async def keep_variants_at(
     for variant_id in variant_ids:
         ref = ItemRef(product_id=product_id, variant_id=variant_id)
         total = Decimal(by_id[variant_id].current_stock or 0)
+        await check_room(session, await resolve_item(session, ref), target, total)
         rows = await item_placements(session, ref)
         here = next((r for r in rows if r.location_id == target), None)
         gathered = Decimal(here.qty or 0) if here is not None else ZERO

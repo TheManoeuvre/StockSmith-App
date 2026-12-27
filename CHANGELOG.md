@@ -12,6 +12,13 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Location limits and top-ups.** Say how much of an item a location holds and where to refill it
+  from, and the new **Top-ups** list on the Locations page shows what to move. Set it with **Set a
+  limit** in an item's Stored in section. Untick **Can be split** on materials that only move as whole
+  packs.
+
 ### Changed
 
 - **"Typical reorder qty" on a material is now called "Pack size".** It works as before and your
