@@ -555,9 +555,9 @@ export function NotificationSettings() {
             onChange={(e) => setField("notifyMadeToOrderShortfalls", e.target.checked)}
           />
           <span>
-            Also alert for made-to-order products
+            Also alert for products that must be personalised
             <span className="block text-xs text-slate-500">
-              Made-to-order products hold no stock, so every order for one is short. Off by default:
+              They hold no stock, so every order for one is short. Off by default:
               the two order alerts above skip them.
             </span>
           </span>

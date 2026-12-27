@@ -12,15 +12,18 @@ check) themselves.
 """
 
 from dataclasses import dataclass
+from decimal import Decimal
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.order import Order, OrderLine, OrderStatus
+from app.models.build import Build
+from app.models.order import OrderLine
 from app.models.product import Product, ProductMaterial
 from app.models.variant import ProductVariant
-from app.services import allocation
+from app.services import allocation, personalisation
+from app.services.order_personalisation import check_line_open, shortfall as _line_shortfall
 from app.services.buildability import get_resolved_variant_bom
 from app.services.builds import create_build
 
@@ -32,26 +35,7 @@ class BuildPreview:
     suggested_qty: int
     can_build: bool
     reason: str | None
-
-
-def _line_shortfall(line: OrderLine) -> int:
-    return max(0, line.ordered_qty - line.allocated_qty - line.short_shipped_qty)
-
-
-async def _check_line_open(session: AsyncSession, line: OrderLine) -> None:
-    order = await session.get(Order, line.order_id)
-    if order is None or order.status in (OrderStatus.shipped, OrderStatus.cancelled):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Cannot build and allocate on a {order.status.value if order else 'missing'} order",
-        )
-    if order.pending_marketplace_cancellation:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="The marketplace reports this order as cancelled or unpaid: resolve that first",
-        )
-    if line.needs_mapping or line.product_id is None:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Map this line's SKU to a product first")
+    custom: bool
 
 
 async def _buildable_reason(session: AsyncSession, line: OrderLine) -> str | None:
@@ -77,31 +61,50 @@ async def _buildable_reason(session: AsyncSession, line: OrderLine) -> str | Non
 
 
 async def preview(session: AsyncSession, line: OrderLine) -> BuildPreview:
-    await _check_line_open(session, line)
+    await check_line_open(session, line)
     shortfall = _line_shortfall(line)
     free = await allocation.get_line_free_stock(session, line)
     reason = await _buildable_reason(session, line)
+    custom = await personalisation.is_custom_line(session, line)
     return BuildPreview(
         shortfall=shortfall,
         free_stock=free,
-        suggested_qty=max(0, shortfall - free),
+        suggested_qty=shortfall if custom else max(0, shortfall - free),
         can_build=reason is None,
         reason=reason,
+        custom=custom,
     )
 
 
 async def build_and_allocate(
-    session: AsyncSession, line: OrderLine, qty_built: int, qty_failed: int, notes: str | None
-) -> None:
+    session: AsyncSession,
+    line: OrderLine,
+    qty_built: int,
+    qty_failed: int,
+    notes: str | None,
+    failed_consumption: dict[int, bool] | None = None,
+    substitutions: dict[int, int] | None = None,
+    failed_units: dict[int, Decimal] | None = None,
+) -> Build | None:
     """Builds qty_built units (recording qty_failed as failed) and allocates to this line.
-    With nothing to build it just allocates from free stock. Commits."""
-    await _check_line_open(session, line)
+    With nothing to build it just allocates from free stock. Commits.
+
+    A line that needs a unit of its own only ever receives the units built here."""
+    await check_line_open(session, line)
     if qty_built < 0 or qty_failed < 0:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Quantities cannot be negative")
-    if _line_shortfall(line) == 0:
+    short = _line_shortfall(line)
+    if short == 0:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="This line is already fully allocated")
+    custom = await personalisation.is_custom_line(session, line)
+    if custom and qty_built > short:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"This order only needs {short} more: build no more than that for it",
+        )
 
     source = "build-and-allocate"
+    build = None
     if qty_built or qty_failed:
         reason = await _buildable_reason(session, line)
         if reason is not None:
@@ -113,16 +116,23 @@ async def build_and_allocate(
             qty_built,
             notes or f"Built for order #{line.order_id}",
             qty_failed=qty_failed,
+            failed_consumption=failed_consumption,
+            substitutions=substitutions,
+            failed_units=failed_units,
             auto_allocate=False,
             commit=False,
         )
         source = f"build#{build.id}"
 
-    granted = await allocation.allocate_line(session, line, source)
-    if granted == 0:
+    granted = await allocation.allocate_line(session, line, source, custom_qty=qty_built if custom else None)
+    # A run that only failed, for a personalised line, is still worth recording.
+    if granted == 0 and not (custom and qty_built == 0 and qty_failed):
         await session.rollback()
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Nothing could be allocated: build at least one unit, or free up stock",
         )
     await session.commit()
+    if build is not None:
+        await session.refresh(build)
+    return build

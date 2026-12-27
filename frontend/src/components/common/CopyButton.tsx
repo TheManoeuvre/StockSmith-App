@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { copyText } from "../../lib/clipboard";
 
 // Copies a value (SKUs, product names) to the clipboard for pasting into a marketplace's
 // own listing tools — the reason this exists at all, rather than leaving people to
@@ -22,22 +23,7 @@ export function CopyButton({
   }, []);
 
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(value);
-    } catch {
-      // navigator.clipboard needs a secure context. Tauri v2 serves from *.localhost,
-      // which Chromium treats as trustworthy, so this should never be reached in either
-      // `vite dev` or the packaged app — but the fallback costs a few lines and a
-      // silently non-functional copy button would be worse.
-      const textarea = document.createElement("textarea");
-      textarea.value = value;
-      textarea.style.position = "fixed";
-      textarea.style.opacity = "0";
-      document.body.appendChild(textarea);
-      textarea.select();
-      document.execCommand("copy");
-      document.body.removeChild(textarea);
-    }
+    await copyText(value);
     setCopied(true);
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => setCopied(false), 1200);

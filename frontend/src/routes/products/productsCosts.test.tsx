@@ -36,7 +36,7 @@ function product(overrides: Record<string, unknown> = {}) {
     cogs_incomplete: false,
     pricing_mode: "product",
     push_buildable_capacity: true,
-    made_to_order: false,
+    personalisation: "none",
     platform_ceiling_qty: null,
     shipping_profile_id: 1,
     platform_fee_percent: null,

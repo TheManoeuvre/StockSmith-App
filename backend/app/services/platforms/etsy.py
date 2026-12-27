@@ -705,19 +705,18 @@ class EtsyAdapter:
     @staticmethod
     def _format_variations(variations: list[dict] | None) -> str | None:
         """Etsy's transaction.variations mixes real product options (Colour, Size) with
-        buyer-entered personalization in the same array. They ARE distinguishable:
-        Etsy's schema documents `question_id` as present "[Personalization only]" — a
-        real product option carries `property_id`/`value_id` instead and has no
-        question_id. This field (order_lines.variation_text) is documented as
-        buyer-supplied personalization only, and is already handled by the SKU for real
-        options, so including those here duplicated information already shown as the
-        line's product/variant name and mislabeled it as personalization in the UI."""
+        buyer-entered personalization in the same array. Personalization is marked by
+        property_id 54 (Etsy's personalization migration guide; formatted_name may be the
+        seller's own question, there may be several, and a file upload's value is a URL)
+        or by a question_id. Real options are already handled by the SKU, so they are
+        left out: variation_text is buyer-supplied personalization only."""
         if not variations:
             return None
         parts = [
             f"{v.get('formatted_name')}: {v.get('formatted_value')}"
             for v in variations
-            if isinstance(v, dict) and v.get("formatted_value") and v.get("question_id") is not None
+            if isinstance(v, dict) and v.get("formatted_value")
+            and (v.get("question_id") is not None or v.get("property_id") == 54)
         ]
         return "; ".join(parts) if parts else None
 

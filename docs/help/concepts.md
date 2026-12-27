@@ -61,7 +61,9 @@ If some didn't come out right, record them as failed. Materials in categories ma
 failed builds" are taken out for those too, because a failed pour or print still uses them up. You can scrap only part of a failed run — see
 [Recording builds and failures](builds-and-failures.md).
 
-**Made to order** products are made after they're sold rather than kept in stock.
+**Personalised** products are made or finished for one order. A product set to **Required** is
+never held in stock; an **Optional** one is stocked blank and personalised when an order asks. See
+[Personalised products](builds-and-failures.md#personalised-products).
 
 ## Orders and allocation
 

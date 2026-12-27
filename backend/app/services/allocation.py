@@ -11,7 +11,7 @@ from app.models.product import Product
 from app.models.product_stock_event import ProductStockEventType
 from app.models.shipping_profile import ShippingProfile
 from app.models.variant import ProductVariant
-from app.services import box_check, listing_push
+from app.services import box_check, listing_push, personalisation
 from app.services.kitting import auto_apply_multiunit_kitting_override, reconcile_order_kitting
 from app.services.notifications import resolve_alerts
 from app.services.order_costs import compute_line_cost_snapshot, default_order_shipping_profile
@@ -67,19 +67,31 @@ async def _recompute_order_status(session: AsyncSession, order: Order) -> None:
         )
 
 
-async def _allocate_line(session: AsyncSession, line: OrderLine, source: str) -> int:
+async def _allocate_line(
+    session: AsyncSession, line: OrderLine, source: str, custom_qty: int | None = None
+) -> int:
     """Allocates as much as possible to a single line from current free stock (current_stock
-    minus what's already allocated). Returns the qty actually granted."""
+    minus what's already allocated). Returns the qty actually granted.
+
+    A line that needs a unit of its own (services/personalisation) gets nothing unless
+    custom_qty says how many units were built or personalised for it."""
     owner = await _get_stock_owner(session, line)
     if owner is None:
         return 0
     need = line.ordered_qty - line.allocated_qty - line.short_shipped_qty
     if need <= 0:
         return 0
+    if custom_qty is None:
+        if await personalisation.is_custom_line(session, line):
+            return 0
+    else:
+        need = min(need, custom_qty)
     free = owner.current_stock - owner.allocated_qty
     take = min(need, free)
     if take <= 0:
         return 0
+    if custom_qty is not None:
+        line.custom_qty += take
     line.allocated_qty += take
     owner.allocated_qty += take
     if line.cost_per_unit_snapshot is None:
@@ -163,10 +175,10 @@ async def auto_allocate_after_build(
     for order_id in touched_order_ids:
         order = await session.get(Order, order_id)
         if order is not None:
-            await _finish_allocation(session, order)
+            await finish_allocation(session, order)
 
 
-async def _finish_allocation(session: AsyncSession, order: Order) -> None:
+async def finish_allocation(session: AsyncSession, order: Order) -> None:
     await _recompute_order_status(session, order)
     # Same one-box-per-parcel default allocate_order applies, and for the same
     # reason: reconcile_order_kitting below turns whatever overrides exist right
@@ -189,19 +201,37 @@ async def get_line_free_stock(session: AsyncSession, line: OrderLine) -> int:
     return max(0, owner.current_stock - owner.allocated_qty)
 
 
-async def allocate_line(session: AsyncSession, line: OrderLine, source: str) -> int:
+async def allocate_line(
+    session: AsyncSession, line: OrderLine, source: str, custom_qty: int | None = None
+) -> int:
     """Allocates free stock to this one line only (allocate_order does every line). Returns the
     qty granted. Used by "build and allocate", where the person chose this row specifically."""
-    granted = await _allocate_line(session, line, source)
+    granted = await _allocate_line(session, line, source, custom_qty)
     order = await session.get(Order, line.order_id)
     if order is not None:
-        await _finish_allocation(session, order)
+        await finish_allocation(session, order)
     return granted
 
 
-async def deallocate_line(session: AsyncSession, line: OrderLine, qty: int) -> None:
+def custom_units_released(line: OrderLine, qty: int) -> int:
+    """How many custom units releasing `qty` from this line would touch: blank ones go first."""
+    blank = line.allocated_qty - line.shipped_qty - line.custom_qty
+    return max(0, qty - max(0, blank))
+
+
+async def deallocate_line(
+    session: AsyncSession,
+    line: OrderLine,
+    qty: int,
+    *,
+    keep_custom: bool = False,
+    reason: str | None = None,
+) -> None:
     """Manual unassign — releases up to `qty` allocated-but-not-yet-shipped units from a
-    single line back to free stock, without touching the rest of the order."""
+    single line back to free stock, without touching the rest of the order.
+
+    Custom units are written off as they are released, unless keep_custom says they were
+    never actually personalised and go back to blank stock."""
     available = line.allocated_qty - line.shipped_qty
     if qty <= 0 or qty > available:
         raise HTTPException(
@@ -209,10 +239,16 @@ async def deallocate_line(session: AsyncSession, line: OrderLine, qty: int) -> N
             detail=f"Cannot unassign {qty}, only {available} allocated-but-unshipped",
         )
     owner = await _get_stock_owner(session, line)
+    custom = custom_units_released(line, qty)
+    line.custom_qty -= custom
     line.allocated_qty -= qty
     if owner is not None:
         owner.allocated_qty -= qty
         listing_push.enqueue_for_owner(owner)  # deallocated ⇒ sellable again
+        if not keep_custom:
+            await personalisation.write_off(
+                session, owner, line, custom, reason or f"Order #{line.order_id}: personalised units written off"
+            )
     session.add(
         AllocationEvent(
             order_line_id=line.id,
@@ -240,6 +276,7 @@ async def ship_line(session: AsyncSession, line: OrderLine, qty: int) -> None:
         )
     owner = await _get_stock_owner(session, line)
     line.shipped_qty += qty
+    line.custom_qty -= min(line.custom_qty, qty)
     if owner is not None:
         owner.current_stock -= qty
         owner.allocated_qty -= qty

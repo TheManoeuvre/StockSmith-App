@@ -148,7 +148,14 @@ export function CancelOrderDialog({
               {line.variant_name ? ` (${line.variant_name})` : ""}
             </p>
 
-            {line.pending_qty > 0 && (
+            {line.personalised && (
+              <p className="mt-2 text-sm text-slate-600">
+                Personalised: {line.pending_qty + line.shipped_qty} unit(s) will not go back on sale.
+                {line.pending_qty > 0 && " To use one for another order, move it with Unassign first."}
+              </p>
+            )}
+
+            {!line.personalised && line.pending_qty > 0 && (
               <div className="mt-2 text-sm">
                 <p className="text-slate-500">
                   {line.pending_qty} unit(s) reserved, not yet shipped
@@ -168,13 +175,15 @@ export function CancelOrderDialog({
                 <p className="text-slate-500">
                   {line.shipped_qty} unit(s) already shipped
                 </p>
-                <DispositionRadio
-                  name={`product-shipped-${line.order_line_id}`}
-                  value={decisions[line.order_line_id]?.product_disposition}
-                  onChange={(v) => setProductDisposition(line.order_line_id, v)}
-                  returnLabel="Return to stock (resellable, default)"
-                  scrapLabel="Scrap (damaged or unsellable, no stock credit)"
-                />
+                {!line.personalised && (
+                  <DispositionRadio
+                    name={`product-shipped-${line.order_line_id}`}
+                    value={decisions[line.order_line_id]?.product_disposition}
+                    onChange={(v) => setProductDisposition(line.order_line_id, v)}
+                    returnLabel="Return to stock (resellable, default)"
+                    scrapLabel="Scrap (damaged or unsellable, no stock credit)"
+                  />
+                )}
                 {line.kitting_materials.length > 0 && (
                   <div className="mt-2 rounded bg-slate-50 p-2">
                     <p className="text-xs text-slate-500">
