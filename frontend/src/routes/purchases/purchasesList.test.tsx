@@ -149,9 +149,9 @@ it("asks where a whole-order receipt went", async () => {
       respond: () => ({ locations: [loc], total_locations: 1, attention_locations: 0, empty_locations: 1, unplaced_items: 1, placeable_items: 1 }),
     },
     {
-      method: "GET" as const,
-      path: /^\/placements\/stored-in/,
-      respond: () => ({ name: "PLA Black", unit: "g", total: "1500", placed: "0", unassigned: "1500", drift: "0", follows_stock: false, replenish: null, placements: [] }),
+      method: "POST" as const,
+      path: "/placements/split/preview",
+      respond: () => [{ material_id: 1, product_id: null, variant_id: null, name: "PLA Black", unit: "g", qty: "1000", ask: true, unplaced_item: true, rows: [{ location_id: null, qty: "1000", kind: "usual" }] }],
     },
     ...routes([purchase()]),
   ]);

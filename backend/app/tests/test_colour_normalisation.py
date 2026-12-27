@@ -165,7 +165,7 @@ class TestCsvRoundTrip:
     async def test_import_creates_the_colour_and_links_it(self, session):
         content = (
             "name,category,unit,current_qty,reorder_threshold,colour,material_type_name,barcode,"
-            "manufacturer_name,default_supplier_name,typical_reorder_qty,is_active,product_url\n"
+            "manufacturer_name,default_supplier_name,pack_size,is_active,product_url\n"
             "PETG Blue,filament,g,0,0,Ocean Blue,,,,,,true,\n"
         ).encode()
 
@@ -183,13 +183,24 @@ class TestCsvRoundTrip:
         await self._material(session, "PLA Black", "Black")
         content = (
             "name,category,unit,current_qty,reorder_threshold,colour,material_type_name,barcode,"
-            "manufacturer_name,default_supplier_name,typical_reorder_qty,is_active,product_url\n"
+            "manufacturer_name,default_supplier_name,pack_size,is_active,product_url\n"
             "PLA Black Two,filament,g,0,0,BLACK,,,,,,true,\n"
         ).encode()
 
         await import_materials_csv(session, content)
 
         assert len((await session.execute(__import__("sqlalchemy").select(Colour))).scalars().all()) == 1
+
+    async def test_import_still_reads_the_old_pack_size_header(self, session):
+        """A file exported before "Typical reorder qty" became "Pack size" must not blank it."""
+        content = b"name,category,unit,typical_reorder_qty\nPLA Grey,filament,g,1000\n"
+
+        for _ in range(2):  # once creating, once updating
+            result = await import_materials_csv(session, content)
+            assert result["failed"] == []
+
+        material = (await session.execute(__import__("sqlalchemy").select(Material))).scalars().one()
+        assert material.pack_size == 1000
 
     async def test_export_import_export_is_stable(self, session):
         await self._material(session, "PLA Black", "Black")

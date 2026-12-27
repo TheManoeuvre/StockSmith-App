@@ -24,7 +24,7 @@ const MATERIAL = {
   product_url: null,
   default_supplier_id: null,
   default_supplier_name: null,
-  typical_reorder_qty: null,
+  pack_size: null,
   reorder_threshold: "100",
   current_qty: "2500",
   allocated_qty: "0",

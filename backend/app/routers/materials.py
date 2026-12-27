@@ -245,8 +245,8 @@ async def import_materials(file: UploadFile, session: AsyncSession = Depends(get
 async def create_material(payload: MaterialCreate, session: AsyncSession = Depends(get_db)) -> Material:
     await units.require_unit(session, payload.unit)
     await validate_qty_for_unit(session, payload.reorder_threshold, payload.unit, "reorder_threshold")
-    if payload.typical_reorder_qty is not None:
-        await validate_qty_for_unit(session, payload.typical_reorder_qty, payload.unit, "typical_reorder_qty")
+    if payload.pack_size is not None:
+        await validate_qty_for_unit(session, payload.pack_size, payload.unit, "pack_size")
     fields = await resolve_category_updates(session, await resolve_colour_updates(session, payload.model_dump()))
     material = Material(**fields)
     session.add(material)
@@ -292,8 +292,8 @@ async def update_material(
         await units.require_unit(session, effective_unit)
     if "reorder_threshold" in updates:
         await validate_qty_for_unit(session, updates["reorder_threshold"], effective_unit, "reorder_threshold")
-    if "typical_reorder_qty" in updates and updates["typical_reorder_qty"] is not None:
-        await validate_qty_for_unit(session, updates["typical_reorder_qty"], effective_unit, "typical_reorder_qty")
+    if "pack_size" in updates and updates["pack_size"] is not None:
+        await validate_qty_for_unit(session, updates["pack_size"], effective_unit, "pack_size")
     if "name" in updates and updates["name"] != material.name:
         # A plain-string 409, as the reference-data routers answer, so the detail panel can
         # offer a merge instead of showing a unique-constraint failure.

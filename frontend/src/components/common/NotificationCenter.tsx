@@ -53,6 +53,20 @@ function NotificationRow({
       </span>
     </>
   );
+  if (notification.related_entity_type === "top_ups") {
+    return (
+      <Link
+        to="/top-ups"
+        onClick={() => {
+          if (unread) onRead(notification.id);
+          onNavigate();
+        }}
+        className={className}
+      >
+        {content}
+      </Link>
+    );
+  }
   // An alert about a specific order (a replacement parcel to complete) opens that order
   // on its Fulfilment tab, where the thing to do is. Keyed on related_entity_type so
   // any future order-scoped alert gets the same behaviour for free.

@@ -17,7 +17,8 @@ export type NotificationCategory =
   | "replacement_parcel_review"
   | "order_cancellation_pending"
   | "daily_summary"
-  | "stock_take_due";
+  | "stock_take_due"
+  | "top_ups_due";
 
 export type NotificationUrgency = "immediate" | "digest";
 export type NotificationDeliveryMode = "immediate" | "digest" | "off";
