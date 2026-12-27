@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { createQueryClient } from "./lib/queryClient";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 import { tryAutoProvisionSettings } from "./lib/tauri";
 import { SplashScreen } from "./components/common/SplashScreen";
 import "./index.css";
 
-const queryClient = new QueryClient({
+const queryClient = createQueryClient({
   defaultOptions: {
     // This app only ever talks to a Tailscale-reachable LAN backend, which the browser's
     // online/offline detection knows nothing about — React Query's default `networkMode:
