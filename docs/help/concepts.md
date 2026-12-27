@@ -74,6 +74,11 @@ short of stock, with a **Build now** shortcut.
 So a product has two numbers: what's on the shelf, and how much of that is already spoken for.
 What's left is what you can still sell.
 
+Orders still waiting to be made count too. The materials and packaging they need are set aside
+when StockSmith works out what can be sold, and what it sends to your stores, so you aren't offering
+the same materials twice. Cancelling or deleting such an order frees them again. **Max buildable**
+is not reduced: it is what your materials could make, including for the orders that are waiting.
+
 ## Kitting
 
 Packaging and extras go out with what you sell: a box, a mailer, tape, a card. Each product has a

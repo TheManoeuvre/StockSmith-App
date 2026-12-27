@@ -46,7 +46,7 @@ from app.schemas.order_parcel import (
     ReplacementParcelUpdate,
 )
 from app.schemas.order_return import CancellationPreview, OrderCancelRequest
-from app.services import allocation, box_check, order_line_build, order_parcels, order_personalisation, order_substitution, returns
+from app.services import allocation, box_check, demand, order_line_build, order_parcels, order_personalisation, order_substitution, returns
 from app.services.notification_alerts import resolve_order_cancellation_pending_alert
 from app.services.order_parcels import ReplacementCosts, get_replacement_costs_by_order
 from app.services.shipping_profiles import resolve_shipping_price_for_platform
@@ -796,6 +796,7 @@ async def delete_order(order_id: int, session: AsyncSession = Depends(get_db)) -
             status_code=status.HTTP_409_CONFLICT,
             detail="Cannot delete an order with replacement parcels: delete the parcels first",
         )
+    await demand.push_for_lines(session, order.lines)  # no longer owed
     await session.delete(order)
     await session.commit()
 

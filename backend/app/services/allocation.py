@@ -11,7 +11,7 @@ from app.models.product import Product
 from app.models.product_stock_event import ProductStockEventType
 from app.models.shipping_profile import ShippingProfile
 from app.models.variant import ProductVariant
-from app.services import box_check, listing_push, personalisation
+from app.services import box_check, demand, listing_push, personalisation
 from app.services.kitting import auto_apply_multiunit_kitting_override, reconcile_order_kitting
 from app.services.notifications import resolve_alerts
 from app.services.order_costs import compute_line_cost_snapshot, default_order_shipping_profile
@@ -138,6 +138,10 @@ async def allocate_order(session: AsyncSession, order: Order, source: str = "ord
     await default_order_shipping_profile(session, order)
     await auto_apply_multiunit_kitting_override(session, order)
     await reconcile_order_kitting(session, order)
+    # Anything still waiting is now owed, which lowers what else can be offered for sale.
+    await demand.push_for_lines(
+        session, [l for l in lines if l.allocated_qty + l.short_shipped_qty < l.ordered_qty]
+    )
 
 
 async def auto_allocate_after_build(
@@ -263,6 +267,7 @@ async def deallocate_line(
     if order is not None:
         await _recompute_order_status(session, order)
         await reconcile_order_kitting(session, order)
+    await demand.push_for_lines(session, [line])
 
 
 async def ship_line(session: AsyncSession, line: OrderLine, qty: int) -> None:
@@ -404,6 +409,7 @@ async def apply_ordered_qty_change(
     if new_ordered_qty < line.allocated_qty + line.short_shipped_qty:
         await deallocate_line(session, line, line.allocated_qty + line.short_shipped_qty - new_ordered_qty)
     line.ordered_qty = new_ordered_qty
+    await demand.push_for_lines(session, [line])
     order = await session.get(Order, line.order_id)
     if order is not None:
         await _recompute_order_status(session, order)
