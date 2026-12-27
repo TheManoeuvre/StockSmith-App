@@ -31,6 +31,40 @@ The button doesn't appear for bundles, products with no recipe, or orders the ma
 reported cancelled. Failed units use the usual defaults for which materials are consumed; for
 per-material control, record the build on the product's **Stock** tab instead.
 
+## Personalised products
+
+Set **Personalisation** on the product's details:
+
+| Setting | What it means |
+|---|---|
+| **None** | Built for stock, as usual. |
+| **Optional** | Built for stock, and can also be personalised for an order. |
+| **Required** | Every unit is built for an order. Never held in stock or counted in stock takes. |
+
+An order row is **personalised** when the buyer sent personalisation text. On an Optional product
+you can tick or untick **Personalised** on the row yourself (some marketplaces don't send the
+text). A Required product's rows always need their own unit.
+
+A row that needs its own unit is never filled from blank stock automatically.
+
+- **Build for it.** Under **Record a build**, choose the order in **Build for**. The new units go
+  to that order only. Required products must pick one. **Build and allocate** on the order row
+  does the same.
+- **Personalise from stock** (Optional products only). On the order row, this takes a finished
+  blank from stock and reserves it for the order, for something you add afterwards such as a name.
+
+### Changing your mind
+
+**Unassign** on a row with personalised units asks what to do with them:
+
+- **Move to another order** waiting for the same product and variation.
+- **Return to blank stock**, if it was never actually personalised (Optional products only).
+- **Write off.**
+
+A personalised unit never goes back on sale by itself. Cancelling or returning the order writes it
+off, with a note in the stock history. To use a unit for a different order, move it **before** you
+cancel.
+
 ## Failed units
 
 If some didn't come out right, enter **Qty failed** as well. That's the number of *products* that

@@ -12,6 +12,20 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Personalised products.** Set a product's Personalisation to None, Optional or Required. Record a
+  build lets you choose which order you're building for, showing the order number, platform and
+  buyer's text. Optional products can also be personalised from blank stock, and finished units can
+  be moved between orders.
+
+### Changed
+
+- **"Made to order" is now "Personalisation: Required".** Existing made-to-order products are
+  switched over automatically. You now build them for a specific order.
+- A personalised order is no longer filled from blank stock automatically, and a personalised item
+  from a cancelled or returned order is written off instead of going back on sale.
+
 ## [0.31.0] - 2026-12-20
 
 ### Changed

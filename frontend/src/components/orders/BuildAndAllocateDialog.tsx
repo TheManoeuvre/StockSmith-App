@@ -77,8 +77,11 @@ export function BuildAndAllocateDialog({ line, onClose }: { line: OrderLine; onC
         </p>
         {preview && (
           <p className="text-slate-600">
-            Short by {preview.shortfall}, with {preview.free_stock} free on the shelf. Building
-            takes the recipe's materials out of stock and reserves the new units for this line only.
+            Short by {preview.shortfall}
+            {preview.custom
+              ? ". This order needs its own units, so blank stock isn't used. "
+              : `, with ${preview.free_stock} free on the shelf. `}
+            Building takes the recipe's materials out of stock and reserves the new units for this line only.
             It does not ship the order.
           </p>
         )}

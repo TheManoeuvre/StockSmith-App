@@ -7,6 +7,10 @@ import type { Order, OrderLine } from "../../api/types";
 import { Badge } from "../../components/common/Badge";
 import { CopyButton } from "../../components/common/CopyButton";
 import { decodeHtmlEntities, splitPersonalization } from "../../lib/personalization";
+import { needsCustomUnit } from "../../lib/personalisation";
+import { PersonaliseDialog } from "../../components/orders/PersonaliseDialog";
+import { ReleaseCustomDialog } from "../../components/orders/ReleaseCustomDialog";
+import { invalidateAfterLineChange } from "../../components/orders/lineQueries";
 import { DetailPanel } from "../../components/common/DetailPanel";
 import { ErrorBanner } from "../../components/common/ErrorBanner";
 import { Stat } from "../../components/common/Stat";
@@ -765,6 +769,12 @@ function OrderLineRow({
 }) {
   const queryClient = useQueryClient();
   const [buildOpen, setBuildOpen] = useState(false);
+  const [personaliseOpen, setPersonaliseOpen] = useState(false);
+  const [releaseOpen, setReleaseOpen] = useState(false);
+  const personalisedMutation = useMutation({
+    mutationFn: (value: boolean) => ordersApi.setPersonalised(line.id, value),
+    onSuccess: () => invalidateAfterLineChange(queryClient),
+  });
   const needsStock =
     canBuild &&
     !line.needs_mapping &&
@@ -868,6 +878,25 @@ function OrderLineRow({
             />
           </div>
         )}
+        {canBuild && !line.needs_mapping && line.personalisation === "optional" && !isFullySubstituted && (
+          <label className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-600">
+            <input
+              type="checkbox"
+              checked={line.personalised}
+              disabled={personalisedMutation.isPending}
+              onChange={(e) => personalisedMutation.mutate(e.target.checked)}
+            />
+            Personalised
+          </label>
+        )}
+        {needsStock && needsCustomUnit(line) && (
+          <div className="mt-1">
+            <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800">
+              Needs a personalised unit
+            </span>
+          </div>
+        )}
+        <ErrorBanner error={personalisedMutation.error} />
         {line.substituted_from && (
           <div className="mt-1">
             <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-semibold bg-blue-50 text-blue-700">
@@ -908,6 +937,8 @@ function OrderLineRow({
         )}
         <ErrorBanner error={undoMutation.error} />
         {buildOpen && <BuildAndAllocateDialog line={line} onClose={() => setBuildOpen(false)} />}
+        {personaliseOpen && <PersonaliseDialog line={line} onClose={() => setPersonaliseOpen(false)} />}
+        {releaseOpen && <ReleaseCustomDialog line={line} onClose={() => setReleaseOpen(false)} />}
       </td>
       <td className="p-2">{isFullySubstituted ? dash : line.ordered_qty}</td>
       <td className="p-2">{isFullySubstituted ? dash : line.allocated_qty}</td>
@@ -931,7 +962,7 @@ function OrderLineRow({
         <div className="flex flex-col items-start gap-1">
           {unassignable > 0 && (
             <button
-              onClick={() => onUnassign(unassignable)}
+              onClick={() => (line.custom_qty > 0 ? setReleaseOpen(true) : onUnassign(unassignable))}
               className="rounded border border-slate-300 px-2 py-1 text-xs"
             >
               Unassign
@@ -943,6 +974,14 @@ function OrderLineRow({
               className="rounded border border-blue-300 px-2 py-1 text-xs text-blue-700 hover:bg-blue-50"
             >
               Build and allocate
+            </button>
+          )}
+          {needsStock && line.personalisation === "optional" && line.personalised && (
+            <button
+              onClick={() => setPersonaliseOpen(true)}
+              className="rounded border border-blue-300 px-2 py-1 text-xs text-blue-700 hover:bg-blue-50"
+            >
+              Personalise from stock
             </button>
           )}
           {line.shipped_qty > 0 && <CorrectShippedControl line={line} />}

@@ -536,7 +536,7 @@ export interface Product {
   platform_ceiling_qty: number | null;
   push_buildable_capacity: boolean;
   /** Built against an order and never held, so it is never counted. Variants follow it. */
-  made_to_order: boolean;
+  personalisation: Personalisation;
   cost_per_unit: string | null;
   kitting_cost_per_unit: string | null;
   /**
@@ -1170,6 +1170,9 @@ export interface SubstitutionRef {
   created_at: string;
 }
 
+/** none: built for stock. optional: stock, or one order. required: always for an order. */
+export type Personalisation = "none" | "optional" | "required";
+
 export interface OrderLine {
   id: number;
   order_id: number;
@@ -1188,6 +1191,10 @@ export interface OrderLine {
   needs_mapping: boolean;
   cost_per_unit_snapshot: string | null;
   variation_text: string | null;
+  personalised: boolean;
+  /** Allocated, unshipped units built or personalised for this line alone. */
+  custom_qty: number;
+  personalisation: Personalisation;
   // Substitution provenance — see backend app.models.order_substitution.
   substituted_from: SubstitutionRef | null;
   substituted_to: SubstitutionRef[];
