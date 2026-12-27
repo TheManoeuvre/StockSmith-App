@@ -76,14 +76,28 @@ No page errors on the pages loaded. Saving data from a second device was not exe
 - **Tailscale only**: gives reach and HTTPS but still needs items 1 and 5. A good later
   add-on for access away from home.
 
-## Suggested order
+## Decisions (2026-12-27)
+
+- Primary screen: iPhone 13 Pro (390 × 844).
+- Stock take first.
+- Home Wi-Fi only. No Tailscale or HTTPS for now.
+- One user. The shared password is enough; no accounts.
+
+## Build order
 
 | Slice | Contents | Size | You can then |
 |---|---|---|---|
-| 1 | Items 1–4 | Medium | Use StockSmith on a tablet; look things up on a phone |
-| 2 | Phone navigation and stock levels | Small | Check inventory comfortably |
-| 3 | Phone count sheet | Medium | Do a stock take walking the shelves |
+| 1 | Items 1–4 | Medium | Open StockSmith on your iPhone |
+| 2 | Phone count screen (and the navigation it needs) | Medium | Do a stock take walking the shelves |
+| 3 | Phone stock levels | Small | Check inventory |
 | 4 | Phone order list and detail | Medium | Review and pick open orders |
+
+### Notes for slice 2
+
+- Save each count as it is entered (`PATCH /stock-takes/{id}/lines/{line_id}` exists). Today
+  counts are only stored on "Save counts", and a locked phone may drop the page.
+- The desktop "Save counts" sends every line, so a sheet left open on the PC could overwrite
+  phone counts. Change it to send only the lines edited there.
 
 ## Onboarding and docs impact (when built)
 
