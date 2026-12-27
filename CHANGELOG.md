@@ -19,6 +19,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   buyer's text. Optional products can also be personalised from blank stock, and finished units can
   be moved between orders.
 
+### Fixed
+
+- Etsy personalisation text is now picked up in the format Etsy's current documentation describes.
+
 ### Changed
 
 - **"Made to order" is now "Personalisation: Required".** Existing made-to-order products are
