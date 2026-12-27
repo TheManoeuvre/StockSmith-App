@@ -1,9 +1,8 @@
 name: Dev build
 
-# Builds an installer from any branch, on demand, and attaches it to the run as a
-# downloadable artifact. Nothing is tagged, nothing is released, and the installed app's
-# auto-updater never sees the result — this exists so a build of unreleased work can be
-# tried out without spending a version number on it.
+# Builds "StockSmith Dev" from any branch, on demand, and attaches the installer to the run as a
+# downloadable artifact. Dev installs beside the real app, with its own data, no store
+# connections and no updates (backend/app/edition.py), so trying a branch cannot harm real data. Nothing is tagged or released.
 #
 # Deliberately a separate workflow rather than a flag on release.yml: everything that makes
 # a release a release (the version/tag agreement check, the changelog extraction, the draft
@@ -22,6 +21,9 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      # Read by the backend spec, the web build and the Rust shell.
+      STOCKSMITH_EDITION: dev
     steps:
       - uses: actions/checkout@v7
 
@@ -56,39 +58,13 @@ jobs:
         run: uv sync --group build
         working-directory: backend
 
-      # Same as release.yml: bundled into the exe by stocksmith-backend.spec and read back
-      # at startup. Included here so a dev build behaves like a real one rather than
-      # silently losing Pushover notifications — which would look like a regression in the
-      # change being tested. Read through env rather than interpolated into the script
-      # body, same script-injection reasoning as release.yml. Skipped when the secret is
-      # unset, so the build still succeeds with Pushover simply unavailable.
-      - name: Write packaged Pushover token
-        shell: pwsh
-        env:
-          PUSHOVER_APP_API_TOKEN: ${{ secrets.PUSHOVER_APP_API_TOKEN }}
-        run: |
-          if ($env:PUSHOVER_APP_API_TOKEN) {
-            "PUSHOVER_APP_API_TOKEN=$env:PUSHOVER_APP_API_TOKEN" | Out-File -FilePath backend/.env.packaging -Encoding utf8 -NoNewline
-          }
-
       - name: Build backend sidecar
         run: powershell -File backend/build.ps1
 
-      # The signing keypair is needed even though nothing is being released:
-      # tauri.conf.json sets bundle.createUpdaterArtifacts, and the bundler refuses to
-      # produce updater artifacts for a config that names a public key without the matching
-      # private one. The signature it produces is never published or served to anyone.
-      #
-      # Unlike release.yml this runs on branches, so it is worth being explicit about what
-      # that does and does not expose: workflow_dispatch can only be triggered by someone
-      # with write access to this repository, and secrets are not available to workflows
-      # running from forks, so a fork's pull request cannot reach these.
+      # No signing secrets: the Dev config turns updater artifacts off.
       - name: Build the installer
-        run: npm run tauri build
+        run: npm run tauri build -- --config src-tauri/tauri.dev-edition.conf.json
         working-directory: frontend
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
 
       # Every dev build carries whatever version tauri.conf.json currently says, and the app
       # displays no build identifier anywhere, so two installers built from different commits
@@ -115,17 +91,16 @@ jobs:
             "Built:   $((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')) UTC"
             "Run:     ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
             ""
-            "This is an unreleased development build. It installs over any existing"
-            "StockSmith and shares its %LOCALAPPDATA%\StockSmith\ data folder, so back that"
-            "folder up first if it holds real data."
+            "This is StockSmith Dev, an unreleased build. It installs beside StockSmith and"
+            "keeps its data in %LOCALAPPDATA%\StockSmith-Dev\. It cannot connect to stores."
+            "To try it on your own data, make a backup in StockSmith, then in StockSmith Dev"
+            "use Settings > Backup & restore > Restore from a file."
           ) | Out-File -FilePath "$bundleDir/BUILD-INFO.txt" -Encoding utf8
 
           $safeBranch = $env:REF_NAME -replace '[\\/:<>|*?"]', '-'
           "name=stocksmith-dev-$safeBranch-$shortSha" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
-      # Only the installer and its build-info file. The bundle directory also holds the
-      # updater artifacts and their signature, which are meaningless outside a release and
-      # would only invite someone to publish one by hand.
+      # Only the installer and its build-info file.
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.buildinfo.outputs.name }}

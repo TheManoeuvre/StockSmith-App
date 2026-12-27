@@ -5,6 +5,7 @@ import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 import { needsPairing } from "./lib/needsPairing";
 import { tryAutoProvisionSettings } from "./lib/tauri";
+import { DevEditionMarkers } from "./components/common/DevEditionBanner";
 import { PairingScreen } from "./components/common/PairingScreen";
 import { SplashScreen } from "./components/common/SplashScreen";
 import "./index.css";
@@ -94,6 +95,7 @@ function App() {
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
+    {__DEV_EDITION__ && <DevEditionMarkers />}
     <App />
   </React.StrictMode>
 );

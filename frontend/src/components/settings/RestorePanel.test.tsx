@@ -12,6 +12,8 @@ vi.mock("../../lib/tauri", () => ({
   isHostDevice: () => Promise.resolve(tauriState.isHost),
   backendHostname: () => Promise.resolve(tauriState.hostname),
   restartApp: () => restartSpy(),
+  isDesktopApp: () => true,
+  pickFile: () => Promise.resolve({ path: "C:\\backups\\copy.zip", name: "copy.zip" }),
 }));
 
 const { setRoutes, calls } = await import("../../test/fakeBackend");
@@ -41,6 +43,7 @@ function routes(pending: Record<string, unknown> = { staged: false }) {
     { method: "GET" as const, path: "/backups", respond: () => [BACKUP] },
     { method: "GET" as const, path: "/restore/pending", respond: () => pending },
     { method: "POST" as const, path: "/restore/stage", respond: () => BACKUP.manifest },
+    { method: "POST" as const, path: "/restore/stage-path", respond: () => BACKUP.manifest },
     { method: "DELETE" as const, path: "/restore/pending", respond: () => null },
   ];
 }
@@ -180,5 +183,16 @@ describe("RestorePanel", () => {
         expect(calls.some((c) => c.method === "DELETE" && c.path === "/restore/pending")).toBe(true)
       );
     });
+  });
+
+  it("restores a backup file picked from elsewhere on the computer", async () => {
+    renderPanel();
+    await userEvent.click(await screen.findByRole("button", { name: "Restore from a file…" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("copy.zip")).toBeInTheDocument();
+    await userEvent.type(within(dialog).getByRole("textbox"), "RESTORE");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Restore and restart" }));
+
+    await waitFor(() => expect(calls.some((c) => c.path === "/restore/stage-path")).toBe(true));
   });
 });

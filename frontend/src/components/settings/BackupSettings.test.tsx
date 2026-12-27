@@ -12,6 +12,8 @@ vi.mock("../../lib/tauri", () => ({
   isHostDevice: () => Promise.resolve(true),
   backendHostname: () => Promise.resolve("127.0.0.1"),
   restartApp: () => Promise.resolve(),
+  isDesktopApp: () => true,
+  pickFile: () => Promise.resolve(null),
 }));
 
 const { setRoutes, calls } = await import("../../test/fakeBackend");

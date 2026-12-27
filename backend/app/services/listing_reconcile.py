@@ -24,6 +24,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func, select
 
+from app import edition
 from app.db import async_session_factory
 from app.models.listing import Listing, ListingPlatform
 from app.models.platform_connection import PlatformConnection
@@ -230,6 +231,8 @@ def _log_if_loop_ended(task: asyncio.Task) -> None:
 
 
 def start() -> None:
+    if edition.is_dev():
+        return
     global _task
     if _task is None:
         _task = asyncio.create_task(_loop())

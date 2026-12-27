@@ -13,6 +13,7 @@ noisier way to notice something the code already knows about instantly.
 import asyncio
 import logging
 
+from app import edition
 from app.db import async_session_factory
 from app.models.listing import ListingPlatform
 from app.services import notification_alerts
@@ -54,6 +55,8 @@ async def _loop() -> None:
 
 
 def start() -> None:
+    if edition.is_dev():
+        return
     global _task
     if _task is None:
         _task = asyncio.create_task(_loop())

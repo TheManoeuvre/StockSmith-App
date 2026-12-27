@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
+from app import edition
 from app.config import settings
 from app.deps import require_host
 from app.routers import (
@@ -47,6 +48,7 @@ from app.routers import (
 from app.web import mount_web_ui, web_dir
 from app.services import (
     backup_scheduler,
+    isolation,
     listing_reconcile,
     maintenance,
     notification_scheduler,
@@ -55,6 +57,9 @@ from app.services import (
 )
 
 logger = logging.getLogger("stocksmith")
+
+if edition.is_dev():
+    isolation.block_outbound_hosts()
 
 
 @asynccontextmanager
@@ -66,6 +71,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await order_sync.fail_orphaned_runs()
     except Exception:
         logger.exception("Could not close sync runs left over from a previous process")
+    # Nothing runs by itself in StockSmith Dev. Each start() also checks, because cancelling a
+    # restore calls them again.
     sync_scheduler.start()
     backup_scheduler.start()
     listing_reconcile.start()
@@ -232,7 +239,7 @@ async def bootstrap_info() -> dict[str, str]:
     config["bootstrap_info_consumed"] = True
     path.write_text(json.dumps(config, indent=2), encoding="utf-8")
 
-    return {"backendUrl": "http://127.0.0.1:8000", "sharedPassword": config["shared_password"]}
+    return {"backendUrl": f"http://127.0.0.1:{settings.port}", "sharedPassword": config["shared_password"]}
 
 
 # Last, because it matches every address not claimed above.

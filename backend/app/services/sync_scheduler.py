@@ -3,6 +3,7 @@ import logging
 
 from sqlalchemy import select
 
+from app import edition
 from app.db import async_session_factory
 from app.models.listing import ListingPlatform
 from app.models.platform_connection import PlatformConnection
@@ -253,6 +254,8 @@ def _log_if_loop_ended(platform: ListingPlatform, task: asyncio.Task) -> None:
 
 
 def start() -> None:
+    if edition.is_dev():
+        return
     for platform in (ListingPlatform.etsy, ListingPlatform.ebay, ListingPlatform.square):
         if platform not in _tasks:
             task = asyncio.create_task(_loop(platform))

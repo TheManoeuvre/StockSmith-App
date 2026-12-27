@@ -78,7 +78,7 @@ export async function tryAutoProvisionSettings(): Promise<void> {
 
   while (Date.now() < deadline) {
     try {
-      const response = await tauriFetch("http://127.0.0.1:8000/bootstrap-info");
+      const response = await tauriFetch(`http://127.0.0.1:${__DEV_EDITION__ ? 8001 : 8000}/bootstrap-info`);
       if (response.ok) {
         if (needsProvisioning) {
           const { backendUrl, sharedPassword } = (await response.json()) as AppSettings;

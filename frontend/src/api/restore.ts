@@ -31,5 +31,7 @@ export const restoreApi = {
   getPending: () => api.get<StagedRestore>("/restore/pending"),
   cancelPending: () => api.delete<void>("/restore/pending"),
   stage: (filename: string) => api.post<BackupManifest>("/restore/stage", { filename }),
+  /** A file anywhere on this computer, as chosen with the desktop file picker. */
+  stagePath: (path: string) => api.post<BackupManifest>("/restore/stage-path", { path }),
   acknowledge: () => api.post<void>("/restore/acknowledge"),
 };

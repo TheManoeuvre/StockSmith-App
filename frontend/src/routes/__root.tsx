@@ -16,6 +16,7 @@ import {
 import { NavTip } from "../components/common/NavTip";
 import { SyncStatusIndicator } from "../components/common/SyncStatusIndicator";
 import { NotificationCenter } from "../components/common/NotificationCenter";
+import { DevEditionBanner } from "../components/common/DevEditionBanner";
 import { MaintenanceOverlay } from "../components/common/MaintenanceOverlay";
 import { BusinessTypePicker } from "../components/onboarding/BusinessTypePicker";
 import { SampleWorkspaceBanner } from "../components/onboarding/SampleWorkspace";
@@ -267,10 +268,12 @@ function RootChrome() {
           the 768px slide-over) keeps the rail visible beside an open DetailPanel, and its minHeight
           (600) fits the whole menu. The aside must not scroll: that would clip NavTip and the
           notification popover, which both overflow its edge. */}
-      <aside className="flex w-[52px] flex-none flex-col border-r border-slate-200 bg-white p-1.5 pt-3.5 lg:w-[198px] lg:p-2.5 lg:pt-3.5">
+      <aside className={`${__DEV_EDITION__ ? "bg-orange-50" : "bg-white"} flex w-[52px] flex-none flex-col border-r border-slate-200 p-1.5 pt-3.5 lg:w-[198px] lg:p-2.5 lg:pt-3.5`}>
         <div className="flex items-center gap-2 px-2 pb-4 max-lg:justify-center max-lg:px-0">
           <img src={appIcon} alt="StockSmith" className="block h-[26px] w-[26px] flex-none" />
-          <div className="text-[13.5px] font-semibold tracking-tight max-lg:hidden">StockSmith</div>
+          <div className="text-[13.5px] font-semibold tracking-tight max-lg:hidden">
+            StockSmith{__DEV_EDITION__ && <span className="ml-1 text-orange-600">Dev</span>}
+          </div>
         </div>
         <nav className="flex flex-col gap-px">
           <NavButton item={dashboard} />
@@ -306,6 +309,7 @@ function RootChrome() {
         </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
+        {__DEV_EDITION__ && <DevEditionBanner />}
         <SampleWorkspaceBanner />
         <main className="flex-1 overflow-auto p-6">
           <Fragment key={currency}>

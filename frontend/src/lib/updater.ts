@@ -6,7 +6,8 @@ const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window
 
 /** Whether updates can be checked at all: only the packaged desktop app has an updater. */
 export function canUpdate(): boolean {
-  return isTauri;
+  // Never StockSmith Dev: an update would turn it into the real app.
+  return isTauri && !__DEV_EDITION__;
 }
 
 /** The version of this install — the shell's own, not the backend's, since on a thin client the
@@ -32,7 +33,7 @@ let pendingUpdate: import("@tauri-apps/plugin-updater").Update | null = null;
 /** Asks the release feed whether a newer signed build exists. Resolves null when up to date,
  * and outside the desktop app, where there is nothing to update. Rejects on a failed check. */
 export async function checkForUpdate(): Promise<AvailableUpdate | null> {
-  if (!isTauri) return null;
+  if (!canUpdate()) return null;
   const { check } = await import("@tauri-apps/plugin-updater");
   const update = await check();
   pendingUpdate = update;
