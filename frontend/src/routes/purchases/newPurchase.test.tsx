@@ -37,7 +37,7 @@ function materials() {
       avg_unit_cost: "0.0100",
       consumption_rate_per_week: "50",
       on_order_qty: "0",
-      typical_reorder_qty: null,
+      pack_size: null,
       lead_time_days: 5,
       stockout_status: "ok",
       weeks_of_supply: "40",
@@ -56,7 +56,7 @@ function materials() {
       avg_unit_cost: "0.0200",
       consumption_rate_per_week: "100",
       on_order_qty: "0",
-      typical_reorder_qty: "800",
+      pack_size: "800",
       lead_time_days: 5,
       stockout_status: "warning",
       weeks_of_supply: "2",
@@ -249,7 +249,7 @@ it("seeds the supplier and a costed line from a stockout deep-link", async () =>
   );
 
   // PLA Black: 2 wk cover now, 6 wk warning + 1 wk (5-day) lead = 7 wk target, 100/wk →
-  // 500 short, rounded up to one 800-unit typical order. Costed at the £0.02 avg unit cost.
+  // 500 short, rounded up to one 800-unit pack. Costed at the £0.02 avg unit cost.
   await waitFor(() =>
     expect(screen.getByLabelText("Quantity")).toHaveValue(800),
   );

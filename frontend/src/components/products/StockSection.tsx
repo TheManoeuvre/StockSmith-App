@@ -298,6 +298,7 @@ export function StockSection({
             ref: { product_id: productId, variant_id: build.variant_id },
             name: variant ? `${name} — ${variant.variant_name}` : name,
             qty: build.qty_built,
+            buildId: build.id,
           },
         ]);
       }
@@ -349,6 +350,20 @@ export function StockSection({
         from_location_id: takingFrom,
       }),
     onSuccess: () => {
+      // Stock added by hand is offered somewhere to go, like a build.
+      const variant = variants?.find((v) => v.id === Number(adjVariantId));
+      const before = hasActiveVariants ? variant?.current_stock ?? 0 : product?.current_stock ?? 0;
+      const added = adjMode === "set" ? Number(adjValue) - before : Number(adjValue);
+      if (added > 0) {
+        const name = product?.name ?? "Product";
+        setPutAway([
+          {
+            ref: { product_id: productId, variant_id: hasActiveVariants ? Number(adjVariantId) : null },
+            name: variant && hasActiveVariants ? `${name} — ${variant.variant_name}` : name,
+            qty: added,
+          },
+        ]);
+      }
       queryClient.invalidateQueries({ queryKey: ["products", productId] });
       queryClient.invalidateQueries({ queryKey: ["products", productId, "variants"] });
       queryClient.invalidateQueries({ queryKey: ["products", productId, "stock-history"] });

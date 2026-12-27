@@ -66,11 +66,11 @@ export function NewPurchaseLineEditor({
             const total = Number(line.total_cost) || 0;
             const unitPrice = qty > 0 ? total / qty : 0;
 
-            const typical = Number(material?.typical_reorder_qty);
-            const stepFor = typical > 0 ? String(typical) : null;
+            const packSize = Number(material?.pack_size);
+            const stepFor = packSize > 0 ? String(packSize) : null;
             const stepBase =
-              typical > 0
-                ? Math.round(((qty % typical) - typical * 1000) * 1000) / 1000
+              packSize > 0
+                ? Math.round(((qty % packSize) - packSize * 1000) * 1000) / 1000
                 : 0;
 
             const ref = priceByMaterial.get(line.material_id);
@@ -110,7 +110,7 @@ export function NewPurchaseLineEditor({
                     className="w-20 rounded border border-slate-300 px-2 py-1 text-right text-sm tabular-nums"
                     step={stepFor ?? (isWholeNumberUnit(material?.unit) ? "1" : "10")}
                     // The step base is `min`: offsetting it by the current remainder makes the
-                    // arrows move by the typical reorder qty from whatever was typed (1020 →
+                    // arrows move by the pack size from whatever was typed (1020 →
                     // 2020), rather than snapping to a multiple. Typing stays free-form.
                     min={stepFor ? String(stepBase) : "0"}
                     value={line.qty}

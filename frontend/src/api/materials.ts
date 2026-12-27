@@ -13,7 +13,8 @@ export interface MaterialInput {
   barcode?: string | null;
   manufacturer_id?: number | null;
   default_supplier_id?: number | null;
-  typical_reorder_qty?: string | null;
+  pack_size?: string | null;
+  can_split?: boolean;
   product_url?: string | null;
   /** Null means "inherit" for both — the backend resolves through category then the
    * shop-wide default (services/abc.py). */

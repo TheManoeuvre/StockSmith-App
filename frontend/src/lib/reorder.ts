@@ -74,13 +74,13 @@ export function reorderGranularity(unit: MaterialUnit): number {
 }
 
 /**
- * A suggested reorder quantity for a material running low. Its own `typical_reorder_qty`
+ * A suggested reorder quantity for a material running low. Its own `pack_size`
  * wins when set; otherwise enough to clear the reorder threshold or ~8 weeks of
  * consumption (whichever is larger), rounded up to `reorderGranularity`.
  */
 export function suggestReorderQty(m: Material): number {
-  const typical = Number(m.typical_reorder_qty);
-  if (Number.isFinite(typical) && typical > 0) return typical;
+  const packSize = Number(m.pack_size);
+  if (Number.isFinite(packSize) && packSize > 0) return packSize;
 
   const onHand = Number(m.current_qty) || 0;
   const threshold = Number(m.reorder_threshold) || 0;
@@ -93,21 +93,21 @@ export function suggestReorderQty(m: Material): number {
 
 /**
  * How much of `m` to put on a draft purchase raised straight from a "Time to stockout"
- * alert: the lowest whole multiple of its own `typical_reorder_qty` that lifts projected
+ * alert: the lowest whole multiple of its own `pack_size` that lifts projected
  * cover back over the forecast warning threshold.
  *
  * `warningWeeks` is GeneralSettings.forecast_warning_weeks; the material's lead time is
  * added on top, mirroring how services/forecasting.py decides "warning" in the first place,
  * so the ordered quantity is actually enough to clear the alert rather than landing just
  * inside it. Each unit buys `1 / rate` weeks of cover, so the shortfall in weeks times the
- * rate is the units needed before rounding up to a whole number of typical-order steps.
+ * rate is the units needed before rounding up to a whole number of packs.
  *
- * Falls back to `suggestReorderQty` when there's no typical reorder qty to step by, and to
+ * Falls back to `suggestReorderQty` when there's no pack size to step by, and to
  * a plain reorder-threshold top-up when there's no consumption rate to project weeks from.
  */
 export function qtyToClearWarning(m: Material, warningWeeks: number): number {
-  const typical = Number(m.typical_reorder_qty);
-  if (!Number.isFinite(typical) || typical <= 0) return suggestReorderQty(m);
+  const packSize = Number(m.pack_size);
+  if (!Number.isFinite(packSize) || packSize <= 0) return suggestReorderQty(m);
 
   const rate = Number(m.consumption_rate_per_week) || 0;
   const currentWeeks =
@@ -129,8 +129,8 @@ export function qtyToClearWarning(m: Material, warningWeeks: number): number {
     needed = (Number(m.reorder_threshold) || 0) - position;
   }
 
-  const multiples = Math.max(1, Math.ceil(needed / typical));
-  return multiples * typical;
+  const multiples = Math.max(1, Math.ceil(needed / packSize));
+  return multiples * packSize;
 }
 
 export type CoverTone = "red" | "amber" | "green" | "muted";

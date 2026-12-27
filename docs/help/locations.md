@@ -119,6 +119,53 @@ its **Stored in** section then offers **Ask again**, and placing it switches ask
 Items placed nowhere aren't changed automatically. The exception is a variant of a product with a
 [default location](#default-location-for-a-product): stock arriving for it is placed there.
 
+## Limits and top-ups
+
+A **limit** says how much of one item a location can hold, for example 20 blank coasters in the desk
+box. The same box can have a different limit for something else. Set one with **Set a limit** in an
+item's **Stored in** section.
+
+StockSmith won't let you place or move more than the limit into that location. If the real box holds
+more, change the limit. When stock arrives automatically, only what fits is added and the rest shows
+as **Unassigned**. A [stock take](#counting-a-location) records whatever you count, even over the limit.
+
+To be told when to refill a location, also choose **Top up from** and a level. For example, hold 20,
+top up from the overflow shelf when down to 5. The location you top up becomes the one stock is used
+from first.
+
+**Top-ups**, at the top of the Locations page, lists what is due at any time. Change the amount if you
+moved something different, then press **Moved**. Nothing moves until you do.
+
+**Skip** leaves a suggestion for now. **Remind me again** is ticked each time: leave it and you're
+reminded the next day. Untick it to mute that suggestion until the amount to move grows or the source
+starts running low. A skipped suggestion stays on the list either way, and putting stock in that
+location clears the skip.
+
+Once a day, if anything is due, you get one notification saying how many items need topping up. It
+goes out with your first digest of the day. Change or turn it off under **Settings › Notifications**.
+
+A material has a **Can be split** setting. Leave it ticked if you can move part of a pack, such as
+coasters from a box of 36. Untick it for things like filament spools: suggestions are then whole
+packs only, using the material's **Pack size**.
+
+## Putting away new stock
+
+After a build, a delivery, a return or adding stock by hand, StockSmith fills in where it should go
+and waits for you to confirm:
+
+1. **Awaiting Orders** gets the units that waiting orders claimed or are short of.
+2. Then the item's usual place, up to its [limit](#limits-and-top-ups).
+3. Then whatever that place is topped up from.
+4. Anything left stays **Unassigned**.
+
+Change any amount or place before pressing **Put away**, or press **Not now**. You aren't asked when
+the stock has already gone to the right place.
+
+**Awaiting Orders** is created the first time it's needed. It has no limit, is used first, and can't
+be renamed or archived. For materials, a delivery only goes there if the stock you already had
+couldn't cover the waiting orders. If an order is cancelled, **Top-ups** lists what is no longer
+needed there.
+
 ## When the numbers drift
 
 If more is placed than is in stock (say you used some from a split item), the item is marked

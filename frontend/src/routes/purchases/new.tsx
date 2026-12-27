@@ -22,7 +22,7 @@ export const Route = createFileRoute("/purchases/new")({
   component: NewPurchase,
   // Optional deep-link params from the dashboard's "Time to stockout" alerts: which supplier
   // to pre-select, and which materials to seed as order lines (quantities computed on load
-  // from each material's typical reorder qty). Anything that isn't a positive integer is
+  // from each material's pack size). Anything that isn't a positive integer is
   // dropped rather than rejected, so a stale link just opens an empty new-purchase panel.
   validateSearch: (
     search: Record<string, unknown>,

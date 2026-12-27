@@ -6,10 +6,11 @@ total minus the sum of its placements and is never stored.
 """
 
 import enum
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import (
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -62,6 +63,9 @@ class Location(Base):
     # LOC-000042. Assigned from the row id at creation, unique, immutable.
     code: Mapped[str] = mapped_column(String, unique=True, nullable=False)
     notes: Mapped[str | None] = mapped_column(String, nullable=True)
+    # The built-in "Awaiting Orders" place: stock put aside for open orders. It has no limit,
+    # takes no part in top-ups, is never an item's primary, and is used first.
+    is_awaiting_orders: Mapped[bool] = mapped_column(default=False, server_default="0", nullable=False)
     # A location that has ever held stock is archived rather than deleted. Archiving needs it empty.
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -128,6 +132,74 @@ class StockPlacement(Base):
     qty: Mapped[float] = mapped_column(Numeric(14, 4), nullable=False, default=0)
     is_primary: Mapped[bool] = mapped_column(default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class StockLimit(Base):
+    """How much of one item one location can hold, and optionally where to top it up from
+    (docs/plan-location-top-ups.md). The maximum is a hard limit on putting stock in."""
+
+    __tablename__ = "stock_limits"
+    __table_args__ = (
+        CheckConstraint("max_qty > 0", name="ck_stock_limits_max_positive"),
+        CheckConstraint(
+            "(material_id IS NOT NULL AND product_id IS NULL AND variant_id IS NULL)"
+            " OR (material_id IS NULL AND product_id IS NOT NULL)",
+            name="ck_stock_limits_one_owner",
+        ),
+        UniqueConstraint("location_id", "material_id", name="uq_stock_limits_location_material"),
+        UniqueConstraint("location_id", "product_id", "variant_id", name="uq_stock_limits_location_variant"),
+        Index(
+            "uq_stock_limits_location_product",
+            "location_id",
+            "product_id",
+            unique=True,
+            sqlite_where=text("variant_id IS NULL AND product_id IS NOT NULL"),
+            postgresql_where=text("variant_id IS NULL AND product_id IS NOT NULL"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    location_id: Mapped[int] = mapped_column(ForeignKey("locations.id", ondelete="CASCADE"), nullable=False, index=True)
+    material_id: Mapped[int | None] = mapped_column(
+        ForeignKey("materials.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    product_id: Mapped[int | None] = mapped_column(
+        ForeignKey("products.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    variant_id: Mapped[int | None] = mapped_column(
+        ForeignKey("product_variants.id", ondelete="CASCADE"), nullable=True
+    )
+    max_qty: Mapped[float] = mapped_column(Numeric(14, 4), nullable=False)
+    # Both set, or neither: a limit without them only caps the location.
+    top_up_at: Mapped[float | None] = mapped_column(Numeric(14, 4), nullable=True)
+    source_location_id: Mapped[int | None] = mapped_column(
+        ForeignKey("locations.id", ondelete="SET NULL"), nullable=True
+    )
+
+
+class TopUpSkip(Base):
+    """A suggested top-up someone chose to leave for now. It never hides the suggestion from the
+    list; it only keeps it out of the daily reminder. ``remind`` means for the rest of that day;
+    otherwise until something changes (the move grows, or the source starts running low)."""
+
+    __tablename__ = "top_up_skips"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    location_id: Mapped[int] = mapped_column(ForeignKey("locations.id", ondelete="CASCADE"), nullable=False, index=True)
+    material_id: Mapped[int | None] = mapped_column(
+        ForeignKey("materials.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    product_id: Mapped[int | None] = mapped_column(
+        ForeignKey("products.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    variant_id: Mapped[int | None] = mapped_column(
+        ForeignKey("product_variants.id", ondelete="CASCADE"), nullable=True
+    )
+    skipped_on: Mapped[date] = mapped_column(Date, nullable=False)
+    remind: Mapped[bool] = mapped_column(nullable=False, default=True)
+    # What was suggested when it was skipped, to tell whether things have changed since.
+    qty: Mapped[float] = mapped_column(Numeric(14, 4), nullable=False)
+    source_was_low: Mapped[bool] = mapped_column(nullable=False, default=False)
 
 
 class PutAwayOptOut(Base):
