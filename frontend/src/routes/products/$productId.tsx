@@ -46,6 +46,7 @@ import { productCategoriesApi } from "../../api/productCategories";
 import { CreatableSelect } from "../../components/common/CreatableSelect";
 import { StockCountFields } from "../../components/common/StockCountFields";
 import type { ABCClass, Product } from "../../api/types";
+import type { Personalisation } from "../../api/types";
 import { formatAmount } from "../../lib/money";
 
 interface DetailsForm {
@@ -86,6 +87,12 @@ type TabId = (typeof TAB_IDS)[number];
  *  revenue, which is the sale price plus postage charged to the buyer. Mirrors what
  *  PricingSection computes. Null where the inputs aren't there yet (no BOM → no cost; no
  *  sale price → no margin). */
+const PERSONALISATION_HINTS: Record<Personalisation, string> = {
+  none: "Built for stock.",
+  optional: "Built for stock, or personalised for an order.",
+  required: "Every unit is built for an order: none held in stock, excluded from stock takes.",
+};
+
 function productEconomics(p: Product): {
   cogs: number | null;
   marginPct: number | null;
@@ -310,9 +317,9 @@ function ProductDetail() {
     },
   });
 
-  const toggleMadeToOrderMutation = useMutation({
-    mutationFn: (made_to_order: boolean) =>
-      productsApi.update(id, { made_to_order }),
+  const personalisationMutation = useMutation({
+    mutationFn: (personalisation: Personalisation) =>
+      productsApi.update(id, { personalisation }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["products", id] });
       queryClient.invalidateQueries({ queryKey: ["products"] });
@@ -656,18 +663,25 @@ function ProductDetail() {
               {!product.is_bundle && (
                 <div className="flex items-center gap-3">
                   <span className="w-36 shrink-0 text-sm text-slate-600">
-                    Made to order
+                    Personalisation
                   </span>
-                  <label className="flex min-w-0 flex-1 items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={product.made_to_order}
+                  <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+                    <select
+                      aria-label="Personalisation"
+                      className="w-48 rounded border border-slate-300 px-2 py-1"
+                      value={product.personalisation}
                       onChange={(e) =>
-                        toggleMadeToOrderMutation.mutate(e.target.checked)
+                        personalisationMutation.mutate(e.target.value as Personalisation)
                       }
-                    />
-                    Built against an order: excluded from stock takes
-                  </label>
+                    >
+                      <option value="none">None</option>
+                      <option value="optional">Optional</option>
+                      <option value="required">Required</option>
+                    </select>
+                    <span className="text-xs text-slate-500">
+                      {PERSONALISATION_HINTS[product.personalisation]}
+                    </span>
+                  </div>
                 </div>
               )}
               <div className="flex items-center gap-3">
@@ -678,7 +692,7 @@ function ProductDetail() {
                   {product.is_active ? "Active" : "Inactive"}
                 </span>
               </div>
-              <ErrorBanner error={toggleMadeToOrderMutation.error} />
+              <ErrorBanner error={personalisationMutation.error} />
               <div className="flex items-start gap-3">
                 <span className="mt-1 w-36 shrink-0 text-sm text-slate-600">
                   Image

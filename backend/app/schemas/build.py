@@ -6,6 +6,8 @@ from pydantic import BaseModel, ConfigDict
 
 class BuildCreate(BaseModel):
     product_id: int
+    # Build for this order line instead of for stock.
+    order_line_id: int | None = None
     variant_id: int | None = None
     qty_built: int = 0
     qty_failed: int = 0

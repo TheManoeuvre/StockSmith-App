@@ -35,7 +35,7 @@ from app.models.abc_classification import (
 )
 from app.models.build import Build
 from app.models.material import Material, MaterialAdjustment
-from app.models.product import Product
+from app.models.product import Personalisation, Product
 from app.models.purchase import MaterialPurchase, MaterialPurchaseReceipt
 from app.models.stock_adjustment import StockAdjustment
 from app.models.variant import ProductVariant
@@ -394,7 +394,7 @@ async def compute_due_for_count(session: AsyncSession, now: datetime | None = No
                 .where(
                     Product.is_active.is_(True),
                     Product.is_bundle.is_(False),
-                    Product.made_to_order.is_(False),
+                    Product.personalisation != Personalisation.required,
                 )
                 .order_by(Product.name)
             )

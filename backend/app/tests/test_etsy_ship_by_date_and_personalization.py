@@ -10,7 +10,7 @@
    Etsy returns in the same array. Those options are already reflected in the SKU, so
    showing them again mislabeled a variation as if the buyer had typed it in.
 
-Etsy's schema distinguishes the two kinds of variations.variations entries by
+Personalization is property_id 54 (no question_id needed). Etsy's schema also marks it with
 `question_id`, documented as present "[Personalization only]" — a real product option
 carries property_id/value_id instead and has no question_id.
 """
@@ -49,6 +49,17 @@ def test_format_variations_keeps_true_personalization():
         {"formatted_name": "Personalization", "formatted_value": "Happy Birthday Sam", "question_id": 555},
     ]
     assert EtsyAdapter._format_variations(variations) == "Personalization: Happy Birthday Sam"
+
+
+def test_format_variations_keeps_property_54_personalization():
+    """The shape in Etsy's personalization migration guide: no question_id, a seller-chosen
+    name, possibly several, and a URL for a file upload."""
+    variations = [
+        {"formatted_name": "Colour", "formatted_value": "Blue", "property_id": 200, "value_id": 1},
+        {"formatted_name": "Name to print", "formatted_value": "Sam", "property_id": 54, "value_id": None},
+        {"formatted_name": "Photo", "formatted_value": "https://example.com/a.jpg", "property_id": 54},
+    ]
+    assert EtsyAdapter._format_variations(variations) == "Name to print: Sam; Photo: https://example.com/a.jpg"
 
 
 async def test_ship_by_date_comes_from_transactions_not_the_receipt():

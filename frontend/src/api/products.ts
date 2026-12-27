@@ -1,3 +1,4 @@
+import type { Personalisation } from "./types";
 import { api, downloadCsv, uploadCsv, type CsvImportResult } from "./client";
 import type {
   ListingPlatform,
@@ -40,7 +41,7 @@ export interface ProductInput {
   platform_fee_percent?: string | null;
   platform_ceiling_qty?: number | null;
   push_buildable_capacity?: boolean;
-  made_to_order?: boolean;
+  personalisation?: Personalisation;
   pricing_mode?: PricingMode;
   pricing_variable_attribute?: number | null;
   product_category_id?: number | null;
@@ -135,6 +136,8 @@ export const buildsApi = {
   create: (input: {
     product_id: number;
     variant_id?: number | null;
+    /** Build for this order line instead of for stock. */
+    order_line_id?: number | null;
     qty_built: number;
     qty_failed?: number;
     failed_consumption?: Record<number, boolean> | null;

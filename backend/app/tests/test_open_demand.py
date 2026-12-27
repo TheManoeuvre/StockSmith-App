@@ -11,7 +11,7 @@ import pytest_asyncio
 from app.models.kitting import OrderKittingOverride, ProductKittingMaterial
 from app.models.material import Material
 from app.models.order import Order, OrderLine, OrderStatus
-from app.models.product import Product, ProductMaterial
+from app.models.product import Personalisation, Product, ProductMaterial
 from app.models.variant import ProductVariant
 from app.routers import products
 from app.services import allocation, kitting, listing_push
@@ -130,3 +130,13 @@ async def test_variants_share_the_reduced_figure(session, pushes):
     variants = [await session.get(ProductVariant, id) for id in (11, 12)]
     bulk = await kitting.compute_max_sellable_bulk(session, 1, variants, {11: 10, 12: 10}, None, {11: 10, 12: 10})
     assert [bulk[v.id][4] for v in variants] == [2, 2]
+
+
+async def test_shelf_stock_does_not_cover_a_product_that_must_be_personalised(session, pushes):
+    await _material(session, 1, 10)
+    await _product(session, 1, 1, stock=5)
+    (await session.get(Product, 1)).personalisation = Personalisation.required
+    await _order(session, 1, 8)
+
+    # All 8 have to be made, leaving materials for 2, on top of the 5 on the shelf.
+    assert await _qty(session, 1) == 7

@@ -12,11 +12,6 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Changed
-
-- **Putting new stock away** now comes filled in: waiting orders first (in a new **Awaiting Orders**
-  location), then the usual place up to its limit, then overflow. You confirm it.
-
 ### Added
 
 - **A daily top-up reminder** in your notification digest, and **Skip** on each suggested top-up,
@@ -25,12 +20,25 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   from, and the new **Top-ups** list on the Locations page shows what to move. Set it with **Set a
   limit** in an item's Stored in section. Untick **Can be split** on materials that only move as whole
   packs.
+- **Personalised products.** Set a product's Personalisation to None, Optional or Required. Record a
+  build lets you choose which order you're building for, showing the order number, platform and
+  buyer's text. Uploaded photos show as thumbnails on the order and in that list (click one to copy its link), and the copy button takes only the
+  buyer's words. Optional products can also be personalised from blank stock, and finished units can
+  be moved between orders.
 
 ### Changed
 
 - **"Typical reorder qty" on a material is now called "Pack size".** It works as before and your
   values are kept. In the materials CSV the column is now `pack_size`; files exported earlier still
   import.
+- **"Made to order" is now "Personalisation: Required".** Existing made-to-order products are
+  switched over automatically. You now build them for a specific order.
+- A personalised order is no longer filled from blank stock automatically, and a personalised item
+  from a cancelled or returned order is written off instead of going back on sale.
+
+### Fixed
+
+- Etsy personalisation text is now picked up in the format Etsy's current documentation describes.
 
 ### Fixed
 

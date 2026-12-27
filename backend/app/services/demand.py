@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.kitting import ProductKittingMaterial
 from app.models.order import Order, OrderLine, OrderStatus
-from app.models.product import Product, ProductMaterial
+from app.models.product import Personalisation, Product, ProductMaterial
 from app.models.variant import ProductVariant
 from app.services import buildability, listing_push
 
@@ -121,10 +121,10 @@ async def load(session: AsyncSession) -> OpenDemand:
         demand.base_kitting_boms.setdefault(row.product_id, {})[row.material_id] = Decimal(row.qty_required)
 
     build_owed: dict[int, Decimal] = {}
-    stock = {
-        (p.id, None): p.current_stock - p.allocated_qty
-        for p in (await session.execute(select(Product).where(Product.id.in_(product_ids)))).scalars()
-    }
+    products = list((await session.execute(select(Product).where(Product.id.in_(product_ids)))).scalars())
+    stock = {(p.id, None): p.current_stock - p.allocated_qty for p in products}
+    # Stock on the shelf can never fill an order for one of these: every unit is made for it.
+    made_per_order = {p.id for p in products if p.personalisation == Personalisation.required}
     stock.update(
         {
             (v.product_id, v.id): v.current_stock - v.allocated_qty
@@ -134,7 +134,8 @@ async def load(session: AsyncSession) -> OpenDemand:
         }
     )
     for (product_id, variant_id), qty in units.items():
-        covered = min(qty, max(0, stock.get((product_id, variant_id), 0)))
+        free = 0 if product_id in made_per_order else stock.get((product_id, variant_id), 0)
+        covered = min(qty, max(0, free))
         if covered:
             demand.covered_by_stock[(product_id, variant_id)] = covered
         to_build = qty - covered

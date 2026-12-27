@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.build import Build, BuildFailedConsumption
 from app.models.material import Material, MaterialAdjustment
 from app.models.material_substitute import MaterialSubstitute, MaterialSubstituteUsage
-from app.models.product import Product, ProductMaterial
+from app.models.product import Personalisation, Product, ProductMaterial
 from app.models.product_stock_event import ProductStockEventType
 from app.models.variant import ProductVariant
 from app.schemas.product import BomLine
@@ -92,6 +92,14 @@ async def create_build(
     if not has_active_variants and variant_id is not None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="This product has no active variants — omit variant_id"
+        )
+
+    # A stock build (one not made for an order line) of a product that must be personalised
+    # would be unsellable: every one of its units belongs to an order.
+    if auto_allocate and product.personalisation == Personalisation.required:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This product must be built for an order: choose which order it is for",
         )
 
     variant: ProductVariant | None = None

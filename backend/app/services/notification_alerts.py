@@ -27,7 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.listing import ListingPlatform
 from app.models.notification import NotificationAlertState, NotificationCategory, NotificationDeliveryMode, NotificationUrgency
 from app.models.order import Order, OrderStatus
-from app.models.product import Product
+from app.models.product import Personalisation, Product
 from app.services import platform_api_usage, product_platforms
 from app.services.buildability import get_orders_awaiting_inventory
 from app.services.forecasting import compute_material_forecasts
@@ -526,7 +526,7 @@ async def check_order_unfulfillable_alerts(session: AsyncSession) -> None:
         made_to_order_ids = set(
             (
                 await session.execute(
-                    select(Product.id).where(Product.id.in_(product_ids), Product.made_to_order.is_(True))
+                    select(Product.id).where(Product.id.in_(product_ids), Product.personalisation == Personalisation.required)
                 )
             ).scalars()
         ) if product_ids else set()

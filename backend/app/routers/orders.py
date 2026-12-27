@@ -13,7 +13,7 @@ from app.models.listing import ListingPlatform
 from app.models.order import Order, OrderLine, OrderStatus
 from app.models.order_parcel import OrderReplacementParcel, OrderReplacementParcelItem
 from app.models.order_substitution import OrderLineSubstitution
-from app.models.product import Product
+from app.models.product import Personalisation, Product
 from app.models.shipping_profile import ShippingProfile
 from app.models.sku_alias import SkuAlias
 from app.models.variant import ProductVariant
@@ -23,7 +23,11 @@ from app.schemas.order import (
     BuildAndAllocateRequest,
     LineBuildPreview,
     CreateProductAndMapRequest,
+    BuildTarget,
     DeallocateRequest,
+    ReassignRequest,
+    SetPersonalisedRequest,
+    UnassignRequest,
     MapSkuRequest,
     OrderCreate,
     OrderLineQtyUpdate,
@@ -42,7 +46,7 @@ from app.schemas.order_parcel import (
     ReplacementParcelUpdate,
 )
 from app.schemas.order_return import CancellationPreview, OrderCancelRequest
-from app.services import allocation, box_check, demand, order_line_build, order_parcels, order_substitution, returns
+from app.services import allocation, box_check, demand, order_line_build, order_parcels, order_personalisation, order_substitution, returns
 from app.services.notification_alerts import resolve_order_cancellation_pending_alert
 from app.services.order_parcels import ReplacementCosts, get_replacement_costs_by_order
 from app.services.shipping_profiles import resolve_shipping_price_for_platform
@@ -379,6 +383,9 @@ def _serialize_order(
             needs_mapping=line.needs_mapping,
             cost_per_unit_snapshot=line.cost_per_unit_snapshot,
             variation_text=line.variation_text,
+            personalised=line.personalised,
+            custom_qty=line.custom_qty,
+            personalisation=line.product.personalisation if line.product else Personalisation.none,
             external_listing_id=line.external_listing_id,
             substituted_from=(
                 _ref(subs_by_new[line.id], subs_by_new[line.id].original_line_id) if line.id in subs_by_new else None
@@ -847,6 +854,12 @@ async def update_line_qty(
     line_id: int, payload: OrderLineQtyUpdate, session: AsyncSession = Depends(get_db)
 ) -> OrderRead:
     line = await _get_line(session, line_id)
+    releasing = line.allocated_qty + line.short_shipped_qty - payload.ordered_qty
+    if releasing > 0 and allocation.custom_units_released(line, releasing):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="That would drop personalised units: reassign or unassign them first",
+        )
     await allocation.apply_ordered_qty_change(session, line, payload.ordered_qty)
     order = await session.get(Order, line.order_id)
     if order is not None:
@@ -857,10 +870,56 @@ async def update_line_qty(
 
 @router.post("/lines/{line_id}/unassign", response_model=OrderRead)
 async def unassign_line(
-    line_id: int, payload: DeallocateRequest, session: AsyncSession = Depends(get_db)
+    line_id: int, payload: UnassignRequest, session: AsyncSession = Depends(get_db)
 ) -> OrderRead:
     line = await _get_line(session, line_id)
-    await allocation.deallocate_line(session, line, payload.qty)
+    if payload.back_to_stock:
+        product = await session.get(Product, line.product_id) if line.product_id else None
+        if product is None or product.personalisation == Personalisation.required:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST, detail="This product is never held as stock"
+            )
+    await allocation.deallocate_line(session, line, payload.qty, keep_custom=payload.back_to_stock)
+    await session.commit()
+    return await _serialize_one(session, await _get_order_with_lines(session, line.order_id))
+
+
+@router.get("/build-targets/{product_id}", response_model=list[BuildTarget])
+async def build_targets(
+    product_id: int, variant_id: int | None = None, session: AsyncSession = Depends(get_db)
+) -> list[BuildTarget]:
+    """Open lines waiting for a personalised unit: what "Build for" and "Reassign" offer."""
+    return await order_personalisation.list_build_targets(session, product_id, variant_id)
+
+
+@router.patch("/lines/{line_id}/personalised", response_model=OrderRead)
+async def set_line_personalised(
+    line_id: int, payload: SetPersonalisedRequest, session: AsyncSession = Depends(get_db)
+) -> OrderRead:
+    line = await _get_line(session, line_id)
+    await order_personalisation.set_personalised(session, line, payload.personalised)
+    await session.commit()
+    return await _serialize_one(session, await _get_order_with_lines(session, line.order_id))
+
+
+@router.post("/lines/{line_id}/personalise", response_model=OrderRead)
+async def personalise_line(
+    line_id: int, payload: DeallocateRequest, session: AsyncSession = Depends(get_db)
+) -> OrderRead:
+    """Takes finished blank units from stock and makes them this line's personalised ones."""
+    line = await _get_line(session, line_id)
+    await order_personalisation.personalise_from_stock(session, line, payload.qty)
+    await session.commit()
+    return await _serialize_one(session, await _get_order_with_lines(session, line.order_id))
+
+
+@router.post("/lines/{line_id}/reassign", response_model=OrderRead)
+async def reassign_line(
+    line_id: int, payload: ReassignRequest, session: AsyncSession = Depends(get_db)
+) -> OrderRead:
+    line = await _get_line(session, line_id)
+    target = await _get_line(session, payload.target_line_id)
+    await order_personalisation.reassign(session, line, target, payload.qty)
     await session.commit()
     return await _serialize_one(session, await _get_order_with_lines(session, line.order_id))
 
