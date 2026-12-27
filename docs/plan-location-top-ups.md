@@ -29,19 +29,19 @@ Set per item **and** location:
 - Skipping has a **Remind me again** checkbox, **ticked by default**. A suggestion is only ever
   muted on purpose.
 
-## First step: rename "Typical reorder qty" to "Pack size"
+## Build phases
 
-It already behaves as a pack size. Materials only. Touches:
+Each phase is usable on its own.
 
-- Database column (needs a migration) and the API (`models/`, `schemas/`, `routers/materials.py`)
-- CSV import and export (`services/csv_io.py`). **Import must still accept the old
-  `typical_reorder_qty` header**, or importing an older file would blank every pack size.
-- Material merge (`services/material_merge.py`)
-- The material page label
-- New purchase line arrows, and suggested order quantities (`lib/reorder.ts`)
-- Tests for the above
+| Phase | What you get | Status |
+|---|---|---|
+| 1. Pack size | "Typical reorder qty" renamed to "Pack size". Older CSV files still import. | **Built** |
+| 2. Limits and list | "Holds at most", "top up when down to" and "top up from" per item and location, the **Can be split** setting, and the list of suggested moves with confirm, adjust and skip. All links are manual. | Waiting on the questions below |
+| 3. Daily digest | One notification counting the moves due, and **Remind me again** on skip. | Not started |
+| 4. Automatic links and chains | Links that move stock themselves, and multi-step chains. | Not started |
 
-Leave old changelog entries and migrations as they are. No help page or seed data mentions it.
+Phases 2 to 4 each need their own help page updates (`docs/help/locations.md`) and a look at sample
+data and the onboarding checklist (`plan-onboarding.md`).
 
 A true **reorder quantity** (how much to buy) may be wanted later, as a separate field.
 

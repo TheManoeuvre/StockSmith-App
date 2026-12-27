@@ -109,7 +109,7 @@ interface MaterialDetailsForm {
   productUrl: string;
   defaultSupplier: string;
   defaultSupplierId: number | null;
-  typicalReorderQty: string;
+  packSize: string;
   reorderThreshold: string;
   abcClass: ABCClass | null;
   stockTakeIntervalDays: string;
@@ -128,7 +128,7 @@ const EMPTY_MATERIAL_DETAILS: MaterialDetailsForm = {
   productUrl: "",
   defaultSupplier: "",
   defaultSupplierId: null,
-  typicalReorderQty: "",
+  packSize: "",
   reorderThreshold: "0",
   abcClass: null,
   stockTakeIntervalDays: "",
@@ -263,7 +263,7 @@ function MaterialDetail() {
             productUrl: material.product_url ?? "",
             defaultSupplier: material.default_supplier_name ?? "",
             defaultSupplierId: material.default_supplier_id,
-            typicalReorderQty: qtyInputValue(material.typical_reorder_qty, material.unit),
+            packSize: qtyInputValue(material.pack_size, material.unit),
             reorderThreshold: qtyInputValue(material.reorder_threshold, material.unit),
             abcClass: material.abc_class,
             stockTakeIntervalDays:
@@ -300,7 +300,7 @@ function MaterialDetail() {
     productUrl,
     defaultSupplier,
     defaultSupplierId,
-    typicalReorderQty,
+    packSize,
     reorderThreshold,
     abcClass,
     stockTakeIntervalDays,
@@ -328,7 +328,7 @@ function MaterialDetail() {
   const setDefaultSupplier = (v: string) => setField("defaultSupplier", v);
   const setDefaultSupplierId = (v: number | null) =>
     setField("defaultSupplierId", v);
-  const setTypicalReorderQty = (v: string) => setField("typicalReorderQty", v);
+  const setPackSize = (v: string) => setField("packSize", v);
   const setReorderThreshold = (v: string) => setField("reorderThreshold", v);
 
   const saveDetailsMutation = useMutation({
@@ -361,7 +361,7 @@ function MaterialDetail() {
         barcode: barcode || null,
         manufacturer_id: resolvedManufacturerId,
         default_supplier_id: resolvedSupplierId,
-        typical_reorder_qty: typicalReorderQty || null,
+        pack_size: packSize || null,
         product_url: productUrl || null,
         abc_class: abcClass,
         stock_take_interval_days:
@@ -914,15 +914,15 @@ function MaterialDetail() {
                       <span className="text-sm text-slate-400">{unit}</span>
                     </div>
                   </FieldRow>
-                  <FieldRow label="Typical reorder qty">
+                  <FieldRow label="Pack size">
                     <div className="flex items-center gap-2">
                       <input
                         className="w-28 rounded border border-slate-300 px-2 py-1"
                         step={wholeNumberStepFor(unit)}
-                        value={typicalReorderQty}
-                        onChange={(e) => setTypicalReorderQty(e.target.value)}
+                        value={packSize}
+                        onChange={(e) => setPackSize(e.target.value)}
                         onBlur={(e) =>
-                          setTypicalReorderQty(
+                          setPackSize(
                             e.target.value.trim() === ""
                               ? ""
                               : qtyInputValue(Number(e.target.value) || 0, unit),

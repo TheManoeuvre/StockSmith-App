@@ -101,7 +101,7 @@ class Material(Base):
     default_supplier_id: Mapped[int | None] = mapped_column(
         ForeignKey("suppliers.id", ondelete="SET NULL"), nullable=True
     )
-    typical_reorder_qty: Mapped[float | None] = mapped_column(Numeric(14, 4), nullable=True)
+    pack_size: Mapped[float | None] = mapped_column(Numeric(14, 4), nullable=True)
     product_url: Mapped[str | None] = mapped_column(String, nullable=True)
     image_path: Mapped[str | None] = mapped_column(String, nullable=True)
     image_original_filename: Mapped[str | None] = mapped_column(String, nullable=True)

@@ -37,7 +37,7 @@ MATERIALS_CSV_FIELDS = [
     "barcode",
     "manufacturer_name",
     "default_supplier_name",
-    "typical_reorder_qty",
+    "pack_size",
     "is_active",
     "product_url",
 ]
@@ -176,7 +176,7 @@ async def export_materials_csv(session: AsyncSession) -> str:
                 "barcode": m.barcode or "",
                 "manufacturer_name": manufacturer_names.get(m.manufacturer_id, "") if m.manufacturer_id else "",
                 "default_supplier_name": supplier_names.get(m.default_supplier_id, "") if m.default_supplier_id else "",
-                "typical_reorder_qty": str(m.typical_reorder_qty) if m.typical_reorder_qty is not None else "",
+                "pack_size": str(m.pack_size) if m.pack_size is not None else "",
                 "is_active": "true" if m.is_active else "false",
                 "product_url": m.product_url or "",
             }
@@ -212,14 +212,15 @@ async def import_materials_csv(session: AsyncSession, content: bytes) -> dict:
             unit = unit_row.name
             reorder_threshold = Decimal(row.get("reorder_threshold") or "0")
             target_qty = Decimal(row["current_qty"]) if row.get("current_qty") else None
-            typical_reorder_qty = (
-                Decimal(row["typical_reorder_qty"]) if row.get("typical_reorder_qty") else None
-            )
+            # Files exported before the rename call this column typical_reorder_qty. Reading only
+            # the new name would blank every pack size when one of those is imported.
+            raw_pack_size = row.get("pack_size") or row.get("typical_reorder_qty")
+            pack_size = Decimal(raw_pack_size) if raw_pack_size else None
             is_active = _parse_bool(row.get("is_active"), default=True)
 
             await validate_qty_for_unit(session, reorder_threshold, unit, "reorder_threshold")
-            if typical_reorder_qty is not None:
-                await validate_qty_for_unit(session, typical_reorder_qty, unit, "typical_reorder_qty")
+            if pack_size is not None:
+                await validate_qty_for_unit(session, pack_size, unit, "pack_size")
             if target_qty is not None:
                 await validate_qty_for_unit(session, target_qty, unit, "current_qty")
 
@@ -257,7 +258,7 @@ async def import_materials_csv(session: AsyncSession, content: bytes) -> dict:
                     barcode=row.get("barcode") or None,
                     manufacturer_id=manufacturer_id,
                     default_supplier_id=default_supplier_id,
-                    typical_reorder_qty=typical_reorder_qty,
+                    pack_size=pack_size,
                     is_active=is_active,
                     product_url=row.get("product_url") or None,
                 )
@@ -286,7 +287,7 @@ async def import_materials_csv(session: AsyncSession, content: bytes) -> dict:
                 existing.barcode = row.get("barcode") or None
                 existing.manufacturer_id = manufacturer_id
                 existing.default_supplier_id = default_supplier_id
-                existing.typical_reorder_qty = typical_reorder_qty
+                existing.pack_size = pack_size
                 existing.is_active = is_active
                 existing.product_url = row.get("product_url") or None
                 if target_qty is not None and target_qty != Decimal(existing.current_qty):

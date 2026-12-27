@@ -12,6 +12,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **"Typical reorder qty" on a material is now called "Pack size".** It works as before and your
+  values are kept. In the materials CSV the column is now `pack_size`; files exported earlier still
+  import.
+
 ## [0.31.0] - 2026-12-20
 
 ### Changed
