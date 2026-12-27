@@ -33,6 +33,7 @@ const ALERT_TYPE_ORDER: NotificationCategory[] = [
   "pending_order_threshold",
   "replacement_parcel_review",
   "order_cancellation_pending",
+  "top_ups_due",
   "backup_failed",
   "secondary_backup_unreachable",
 ];
@@ -55,6 +56,7 @@ const ALERT_TYPE_LABELS: Record<NotificationCategory, string> = {
   secondary_backup_unreachable: "Secondary backup location unreachable",
   daily_summary: "Order summary",
   stock_take_due: "Items due for counting",
+  top_ups_due: "Locations need topping up (once a day)",
 };
 
 const DELIVERY_MODE_OPTIONS: { value: NotificationDeliveryMode; label: string }[] = [

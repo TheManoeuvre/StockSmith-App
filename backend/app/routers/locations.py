@@ -35,6 +35,7 @@ from app.schemas.location import (
     ReplenishRead,
     StoredInRead,
     TopUpRead,
+    TopUpSkipRequest,
     VariantStoredRead,
 )
 from app.services import locations as locs
@@ -354,6 +355,18 @@ async def apply_split(payload: SplitApplyRequest, session: AsyncSession = Depend
 @placements_router.get("/awaiting-surplus", response_model=list[SurplusRead])
 async def awaiting_surplus(session: AsyncSession = Depends(get_db)) -> list[SurplusRead]:
     return [SurplusRead.model_validate(s) for s in await arrivals.surplus(session)]
+
+
+@placements_router.post("/top-ups/skip", status_code=status.HTTP_204_NO_CONTENT)
+async def skip_top_up(payload: TopUpSkipRequest, session: AsyncSession = Depends(get_db)) -> Response:
+    await top_ups.skip(session, _ref(payload), payload.location_id, payload.remind)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@placements_router.post("/top-ups/unskip", status_code=status.HTTP_204_NO_CONTENT)
+async def unskip_top_up(payload: TopUpSkipRequest, session: AsyncSession = Depends(get_db)) -> Response:
+    await top_ups.unskip(session, _ref(payload), payload.location_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @placements_router.post("", status_code=status.HTTP_201_CREATED, response_model=PlacementRead)

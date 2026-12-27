@@ -6,10 +6,11 @@ total minus the sum of its placements and is never stored.
 """
 
 import enum
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import (
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -174,6 +175,31 @@ class StockLimit(Base):
     source_location_id: Mapped[int | None] = mapped_column(
         ForeignKey("locations.id", ondelete="SET NULL"), nullable=True
     )
+
+
+class TopUpSkip(Base):
+    """A suggested top-up someone chose to leave for now. It never hides the suggestion from the
+    list; it only keeps it out of the daily reminder. ``remind`` means for the rest of that day;
+    otherwise until something changes (the move grows, or the source starts running low)."""
+
+    __tablename__ = "top_up_skips"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    location_id: Mapped[int] = mapped_column(ForeignKey("locations.id", ondelete="CASCADE"), nullable=False, index=True)
+    material_id: Mapped[int | None] = mapped_column(
+        ForeignKey("materials.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    product_id: Mapped[int | None] = mapped_column(
+        ForeignKey("products.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    variant_id: Mapped[int | None] = mapped_column(
+        ForeignKey("product_variants.id", ondelete="CASCADE"), nullable=True
+    )
+    skipped_on: Mapped[date] = mapped_column(Date, nullable=False)
+    remind: Mapped[bool] = mapped_column(nullable=False, default=True)
+    # What was suggested when it was skipped, to tell whether things have changed since.
+    qty: Mapped[float] = mapped_column(Numeric(14, 4), nullable=False)
+    source_was_low: Mapped[bool] = mapped_column(nullable=False, default=False)
 
 
 class PutAwayOptOut(Base):

@@ -16,6 +16,7 @@ const show = (topUps: unknown[]) => {
   setRoutes([
     { method: "GET", path: "/placements/top-ups", respond: () => topUps },
     { method: "POST", path: "/placements/move", respond: () => undefined },
+    { method: "POST", path: "/placements/top-ups/skip", respond: () => undefined },
   ]);
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -55,6 +56,23 @@ describe("TopUpsPage", () => {
         from_location_id: 2,
         to_location_id: 1,
         qty: "12",
+      }),
+    );
+  });
+
+  it("skips with the reminder ticked unless it is unticked", async () => {
+    show([
+      { material_id: 1, product_id: null, variant_id: null, name: "Wax", unit: "g", from_location_id: 2,
+        from_path: ["Loft"], to_location_id: 1, to_path: ["Box"], held: "0", max_qty: "20", qty: "15", muted: null },
+    ]);
+    expect(await screen.findByLabelText("Remind me again")).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+
+    await waitFor(() =>
+      expect(calls.find((c) => c.path === "/placements/top-ups/skip")?.body).toMatchObject({
+        material_id: 1,
+        location_id: 1,
+        remind: true,
       }),
     );
   });

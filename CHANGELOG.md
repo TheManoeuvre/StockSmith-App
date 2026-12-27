@@ -19,6 +19,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **A daily top-up reminder** in your notification digest, and **Skip** on each suggested top-up,
+  with **Remind me again** ticked by default.
 - **Location limits and top-ups.** Say how much of an item a location holds and where to refill it
   from, and the new **Top-ups** list on the Locations page shows what to move. Set it with **Set a
   limit** in an item's Stored in section. Untick **Can be split** on materials that only move as whole

@@ -69,6 +69,8 @@ class NotificationCategory(str, enum.Enum):
     # per-type alert: it is configured by the stock_take_reminder_* columns and never fires
     # when nothing is due.
     stock_take_due = "stock_take_due"
+    # At most one a day: "N items need topping up" (see services/top_ups.check_reminder).
+    top_ups_due = "top_ups_due"
 
 
 # The user-configurable alert types — every NotificationCategory except daily_summary,
@@ -89,6 +91,7 @@ ALERT_TYPES: tuple[NotificationCategory, ...] = (
     NotificationCategory.shipping_profile_missing,
     NotificationCategory.replacement_parcel_review,
     NotificationCategory.order_cancellation_pending,
+    NotificationCategory.top_ups_due,
 )
 
 # Seed defaults: the alert types that most directly need a human's attention right away

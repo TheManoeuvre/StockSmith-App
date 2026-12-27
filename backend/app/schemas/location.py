@@ -243,6 +243,7 @@ class TopUpRead(BaseModel):
     held: Decimal
     max_qty: Decimal
     qty: Decimal
+    muted: str | None
 
 
 class ArrivalIn(ItemRefIn):
@@ -303,3 +304,9 @@ class SurplusRead(BaseModel):
     unit: str
     location_id: int
     qty: Decimal
+
+
+class TopUpSkipRequest(ItemRefIn):
+    location_id: int
+    # Ticked unless the user unticks it, so nothing is muted by accident.
+    remind: bool = True

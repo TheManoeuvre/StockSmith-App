@@ -12,7 +12,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.location import Location, PlacementEvent, PlacementEventKind, PutAwayOptOut, StockLimit, StockPlacement
+from app.models.location import Location, PlacementEvent, PlacementEventKind, PutAwayOptOut, StockLimit, StockPlacement, TopUpSkip
 from app.models.material import Material
 from app.models.product import Product
 from app.models.variant import ProductVariant
@@ -89,6 +89,14 @@ async def kept_placements(session: AsyncSession, ref: ItemRef) -> list[StockPlac
     """Where the item is kept, leaving out what has been put aside for orders."""
     awaiting = await awaiting_ids(session)
     return [r for r in await item_placements(session, ref) if r.location_id not in awaiting]
+
+
+async def forget_skip(session: AsyncSession, ref: ItemRef, location_id: int) -> None:
+    """Drops a skipped top-up. Also called when stock is put in the location: the next time it
+    runs low is a new occasion, and must be raised again."""
+    await session.execute(
+        delete(TopUpSkip).where(TopUpSkip.location_id == location_id, *ref.owner_filters(TopUpSkip))
+    )
 
 
 async def limit_for(session: AsyncSession, ref: ItemRef, location_id: int) -> StockLimit | None:
@@ -265,6 +273,7 @@ async def place(session: AsyncSession, ref: ItemRef, location_id: int, qty: Deci
         placement = StockPlacement(location_id=location_id, qty=qty, is_primary=first, **ref.event_fields())
         session.add(placement)
     session.add(_event(ref, PlacementEventKind.place, qty, to_id=location_id))
+    await forget_skip(session, ref, location_id)
     opted_out = await _opt_out(session, ref)
     if opted_out is not None:
         await session.delete(opted_out)
@@ -305,6 +314,7 @@ async def move_item(
     else:
         dest.qty = Decimal(dest.qty or 0) + qty
     session.add(_event(ref, PlacementEventKind.move, qty, from_id=from_location_id, to_id=to_location_id))
+    await forget_skip(session, ref, to_location_id)
     if source.qty == 0:
         await session.delete(source)
         # Flush the delete before promoting: the one-primary-per-item index would otherwise

@@ -71,10 +71,21 @@ function Row({ topUp: t }: { topUp: TopUp }) {
   // Null until edited, so the suggestion stays current when the list reloads.
   const [typed, setTyped] = useState<string | null>(null);
   const qty = typed ?? displayQty(t.qty);
+  const ref = { material_id: t.material_id, product_id: t.product_id, variant_id: t.variant_id };
+  // Ticked every time, so muting something is always a deliberate act.
+  const [remind, setRemind] = useState(true);
+  const skip = useMutation({
+    mutationFn: () => locationsApi.skipTopUp(ref, t.to_location_id, remind),
+    onSuccess: invalidate,
+  });
+  const unskip = useMutation({
+    mutationFn: () => locationsApi.unskipTopUp(ref, t.to_location_id),
+    onSuccess: invalidate,
+  });
   const move = useMutation({
     mutationFn: () =>
       locationsApi.moveItem(
-        { material_id: t.material_id, product_id: t.product_id, variant_id: t.variant_id },
+        ref,
         t.from_location_id,
         t.to_location_id,
         qty,
@@ -111,9 +122,29 @@ function Row({ topUp: t }: { topUp: TopUp }) {
       >
         Moved
       </button>
-      {move.error && (
+      <div className="flex w-full items-center justify-end gap-3 text-xs text-slate-500">
+        {t.muted ? (
+          <>
+            <span>{t.muted === "today" ? "Skipped until tomorrow" : "Muted until something changes"}</span>
+            <button onClick={() => unskip.mutate()} className="text-blue-700 hover:underline">
+              Undo skip
+            </button>
+          </>
+        ) : (
+          <>
+            <label className="flex items-center gap-1.5">
+              <input type="checkbox" checked={remind} onChange={(e) => setRemind(e.target.checked)} />
+              Remind me again
+            </label>
+            <button onClick={() => skip.mutate()} disabled={skip.isPending} className="text-blue-700 hover:underline">
+              Skip
+            </button>
+          </>
+        )}
+      </div>
+      {(move.error ?? skip.error ?? unskip.error) && (
         <div className="w-full">
-          <ErrorBanner error={move.error} />
+          <ErrorBanner error={move.error ?? skip.error ?? unskip.error} />
         </div>
       )}
     </li>

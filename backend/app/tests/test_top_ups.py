@@ -1,11 +1,14 @@
 """Location limits and suggested top-ups (docs/plan-location-top-ups.md)."""
 
+from datetime import date, datetime
 from decimal import Decimal
 
 import pytest
 from fastapi import HTTPException
+from sqlalchemy import select
 
 from app.models.material import MaterialAdjustmentMode
+from app.models.notification import Notification, NotificationCategory
 from app.services import locations as locs
 from app.services import placements, top_ups
 from app.services.costing import create_adjustment
@@ -112,3 +115,63 @@ async def test_archiving_the_source_keeps_the_maximum_but_stops_top_ups(session)
 
     [limit] = await top_ups.item_limits(session, ref)
     assert (limit.max_qty, limit.source_location_id, limit.top_up_at) == (Decimal(20), None, None)
+
+
+async def _due(session, *, overflow=36):
+    ref, box, shelf = await _setup(session, workspace=5, overflow=overflow)
+    await _limit(session, ref, box, shelf, 20, 5)
+    return ref, box, shelf
+
+
+async def _muted(session, day):
+    [move] = await top_ups.suggestions(session, day)
+    return move.muted
+
+
+async def test_a_skip_with_reminder_lasts_the_day(session):
+    ref, box, _ = await _due(session)
+
+    await top_ups.skip(session, ref, box, True, today=date(2026, 1, 1))
+
+    assert await _muted(session, date(2026, 1, 1)) == "today"
+    assert await _muted(session, date(2026, 1, 2)) is None
+
+
+async def test_a_muted_skip_returns_when_the_move_grows(session):
+    ref, box, _ = await _due(session)
+    await top_ups.skip(session, ref, box, False, today=date(2026, 1, 1))
+    assert await _muted(session, date(2026, 2, 1)) == "until_change"
+
+    await create_adjustment(session, 1, MaterialAdjustmentMode.adjust, Decimal(-2), "used")
+
+    assert await _muted(session, date(2026, 2, 1)) is None
+
+
+async def test_putting_stock_in_forgets_the_skip(session):
+    ref, box, shelf = await _due(session)
+    await top_ups.skip(session, ref, box, False)
+
+    await placements.move_item(session, ref, shelf, box, Decimal(1))
+    await create_adjustment(session, 1, MaterialAdjustmentMode.adjust, Decimal(-1), "used")
+
+    assert await _muted(session, date.today()) is None
+
+
+async def test_one_reminder_a_day_counting_only_what_is_not_skipped(session):
+    ref, box, _ = await _due(session)
+
+    async def raised():
+        rows = await session.scalars(
+            select(Notification).where(Notification.category == NotificationCategory.top_ups_due)
+        )
+        return [n.title for n in rows]
+
+    await top_ups.check_reminder(session, datetime(2026, 1, 1, 7))  # before the first digest
+    assert await raised() == []
+    await top_ups.check_reminder(session, datetime(2026, 1, 1, 9))
+    await top_ups.check_reminder(session, datetime(2026, 1, 1, 17))
+    assert await raised() == ["1 item needs topping up"]
+
+    await top_ups.skip(session, ref, box, False)
+    await top_ups.check_reminder(session, datetime(2026, 1, 2, 9))
+    assert await raised() == ["1 item needs topping up"]

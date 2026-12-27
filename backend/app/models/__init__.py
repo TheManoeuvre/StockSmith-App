@@ -40,6 +40,7 @@ from app.models.location import (
     PutAwayOptOut,
     StockLimit,
     StockPlacement,
+    TopUpSkip,
 )
 from app.models.manufacturer import Manufacturer
 from app.models.material import (
@@ -170,6 +171,7 @@ __all__ = [
     "StockAdjustmentMode",
     "Location",
     "StockLimit",
+    "TopUpSkip",
     "PlacementEvent",
     "PlacementEventKind",
     "StockPlacement",

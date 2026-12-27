@@ -136,6 +136,14 @@ from first.
 **Top-ups**, at the top of the Locations page, lists what is due at any time. Change the amount if you
 moved something different, then press **Moved**. Nothing moves until you do.
 
+**Skip** leaves a suggestion for now. **Remind me again** is ticked each time: leave it and you're
+reminded the next day. Untick it to mute that suggestion until the amount to move grows or the source
+starts running low. A skipped suggestion stays on the list either way, and putting stock in that
+location clears the skip.
+
+Once a day, if anything is due, you get one notification saying how many items need topping up. It
+goes out with your first digest of the day. Change or turn it off under **Settings › Notifications**.
+
 A material has a **Can be split** setting. Leave it ticked if you can move part of a pack, such as
 coasters from a box of 36. Untick it for things like filament spools: suggestions are then whole
 packs only, using the material's **Pack size**.

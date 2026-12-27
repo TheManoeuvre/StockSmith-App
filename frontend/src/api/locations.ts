@@ -134,6 +134,8 @@ export interface TopUp {
   held: string;
   max_qty: string;
   qty: string;
+  /** Left out of the daily reminder; still listed. */
+  muted: "today" | "until_change" | null;
 }
 
 export interface ArrivalInput extends ItemRef {
@@ -213,6 +215,10 @@ export const locationsApi = {
   applySplit: (items: (ArrivalInput & { rows: { location_id: number; qty: string }[] })[]) =>
     api.post<void>("/placements/split", { items }),
   awaitingSurplus: () => api.get<AwaitingSurplus[]>("/placements/awaiting-surplus"),
+  skipTopUp: (ref: ItemRef, location_id: number, remind: boolean) =>
+    api.post<void>("/placements/top-ups/skip", { ...ref, location_id, remind }),
+  unskipTopUp: (ref: ItemRef, location_id: number) =>
+    api.post<void>("/placements/top-ups/unskip", { ...ref, location_id }),
   topUps: () => api.get<TopUp[]>("/placements/top-ups"),
   tree: () => api.get<LocationTree>("/locations"),
   get: (id: number) => api.get<LocationDetail>(`/locations/${id}`),

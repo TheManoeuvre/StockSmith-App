@@ -36,7 +36,7 @@ Set per item **and** location:
 | 1. Pack size | "Typical reorder qty" renamed to "Pack size". | **Built** |
 | 2. Limits and list | Limits per item and location (hard block), **Can be split**, and the Top-ups list with an editable amount. All moves are confirmed by hand. | **Built** |
 | 3. Arriving stock | Split builds, receipts and returns across Awaiting Orders, then the usual place, then overflow. | **Built** |
-| 4. Daily digest | One notification, with skip and **Remind me again**. | Not started |
+| 4. Daily digest | One notification, with skip and **Remind me again**. | **Built** |
 | 5. Automatic links | Links that move stock themselves. | Not started |
 
 A true **reorder quantity** (how much to buy) may be wanted later, as a separate field.

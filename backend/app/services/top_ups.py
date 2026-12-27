@@ -6,16 +6,30 @@ confirming a suggestion is an ordinary ``placements.move_item``.
 """
 
 from dataclasses import dataclass
+from datetime import date, datetime
 from decimal import Decimal
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.location import StockLimit, StockPlacement
+from app.models.location import StockLimit, StockPlacement, TopUpSkip
 from app.models.material import Material
+from app.models.notification import (
+    NotificationAlertState,
+    NotificationCategory,
+    NotificationDeliveryMode,
+    NotificationUrgency,
+    parse_digest_hours,
+)
 from app.services import locations as locs
 from app.services import placements
+from app.services.notifications import (
+    dispatch_notification,
+    get_notification_settings,
+    get_type_settings_map,
+    resolve_alerts,
+)
 from app.services.placement_hooks import ItemRef
 
 ZERO = Decimal(0)
@@ -47,6 +61,9 @@ class TopUp:
     held: Decimal
     max_qty: Decimal
     qty: Decimal
+    # None, "today" (back tomorrow) or "until_change".
+    muted: str | None = None
+    source_low: bool = False
 
 
 async def _whole_pack(session: AsyncSession, material_id: int | None) -> Decimal | None:
@@ -122,6 +139,7 @@ async def set_limit(
     limit.max_qty = max_qty
     limit.top_up_at = top_up_at
     limit.source_location_id = source_location_id
+    await placements.forget_skip(session, ref, location_id)
 
     if source_location_id is not None:
         await _use_first(session, ref, rows, here, location_id, source_location_id)
@@ -160,7 +178,7 @@ async def delete_limit(session: AsyncSession, limit_id: int) -> None:
     await session.commit()
 
 
-async def suggestions(session: AsyncSession) -> list[TopUp]:
+async def suggestions(session: AsyncSession, today: date | None = None) -> list[TopUp]:
     """Every location that has run down to its top-up level and can be helped by its source.
 
     The amount fills it to the maximum, capped by what the source holds, and rounded down to
@@ -194,6 +212,8 @@ async def suggestions(session: AsyncSession) -> list[TopUp]:
         if qty <= 0:
             continue
         held[source] -= qty
+        # Running low: what's left couldn't fill this place again after it next runs down.
+        source_low = held[source] < Decimal(limit.max_qty) - Decimal(limit.top_up_at)
         item = items[key]
         out.append(
             TopUp(
@@ -207,6 +227,97 @@ async def suggestions(session: AsyncSession) -> list[TopUp]:
                 here,
                 Decimal(limit.max_qty),
                 qty,
+                source_low=source_low,
             )
         )
-    return sorted(out, key=lambda t: (t.name.lower(), t.to_path))
+    skips = {_skip_key(s): s for s in (await session.scalars(select(TopUpSkip))).all()}
+    today = today or date.today()
+    for t in out:
+        skip = skips.get((t.to_location_id, t.material_id, t.product_id, t.variant_id))
+        if skip is None:
+            continue
+        if skip.remind:
+            t.muted = "today" if skip.skipped_on == today else None
+        elif not (t.qty > Decimal(skip.qty) or (t.source_low and not skip.source_was_low)):
+            t.muted = "until_change"
+    return sorted(out, key=lambda t: (t.muted is not None, t.name.lower(), t.to_path))
+
+
+def _skip_key(s: TopUpSkip) -> tuple:
+    return (s.location_id, s.material_id, s.product_id, s.variant_id)
+
+
+async def skip(session: AsyncSession, ref: ItemRef, location_id: int, remind: bool, today: date | None = None) -> None:
+    today = today or date.today()
+    due = next(
+        (
+            t
+            for t in await suggestions(session, today)
+            if (t.to_location_id, t.material_id, t.product_id, t.variant_id)
+            == (location_id, ref.material_id, ref.product_id, ref.variant_id)
+        ),
+        None,
+    )
+    if due is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="That top-up is no longer due.")
+    await placements.forget_skip(session, ref, location_id)
+    session.add(
+        TopUpSkip(
+            location_id=location_id,
+            skipped_on=today,
+            remind=remind,
+            qty=due.qty,
+            source_was_low=due.source_low,
+            **ref.event_fields(),
+        )
+    )
+    await session.commit()
+
+
+async def unskip(session: AsyncSession, ref: ItemRef, location_id: int) -> None:
+    await placements.forget_skip(session, ref, location_id)
+    await session.commit()
+
+
+# --- The daily reminder ---------------------------------------------------------------------
+
+_STATE_KEY = "top_ups_reminder"
+
+
+async def check_reminder(session: AsyncSession, now: datetime | None = None) -> None:
+    """Raises at most one "N items need topping up" notification a day, from the first digest
+    time onwards so that it goes out in that digest. Says nothing when nothing is due."""
+    config = (await get_type_settings_map(session)).get(NotificationCategory.top_ups_due)
+    if config is None or not config.enabled:
+        return
+    now = now or datetime.now()
+    hours = parse_digest_hours((await get_notification_settings(session)).digest_hours_local)
+    if now.hour < (hours[0] if hours else 9):
+        return
+    state = await session.scalar(
+        select(NotificationAlertState).where(
+            NotificationAlertState.alert_key == _STATE_KEY, NotificationAlertState.entity_key == "global"
+        )
+    )
+    today = now.date()
+    if state is not None and state.last_status == today.isoformat():
+        return
+
+    count = sum(1 for t in await suggestions(session, today) if t.muted is None)
+    await resolve_alerts(session, category=NotificationCategory.top_ups_due)  # yesterday's is stale
+    if count:
+        if state is None:
+            state = NotificationAlertState(alert_key=_STATE_KEY, entity_key="global", last_status="")
+            session.add(state)
+        state.last_status = today.isoformat()
+        await dispatch_notification(
+            session,
+            category=NotificationCategory.top_ups_due,
+            urgency=NotificationUrgency.digest,
+            title=f"{count} item{'s need' if count != 1 else ' needs'} topping up",
+            body="Open Top-ups to see what to move.",
+            delivery_mode=config.delivery_mode or NotificationDeliveryMode.digest,
+            related_entity_type="top_ups",
+        )
+    await session.commit()
+
