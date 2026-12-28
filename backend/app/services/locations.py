@@ -136,18 +136,56 @@ class LocationNode:
     code: str
     notes: str | None
     archived: bool
+    position: int | None = None
 
 
 async def load_nodes(session: AsyncSession) -> dict[int, LocationNode]:
     rows = (await session.scalars(select(Location))).all()
     return {
-        r.id: LocationNode(r.id, r.parent_id, r.name, r.code, r.notes, r.archived_at is not None) for r in rows
+        r.id: LocationNode(r.id, r.parent_id, r.name, r.code, r.notes, r.archived_at is not None, r.position)
+        for r in rows
     }
 
 
 def _natural_key(name: str) -> list:
     """Natural sort key, so Box2 comes before Box10."""
     return [(0, int(p), "") if p.isdigit() else (1, 0, p.lower()) for p in re.split(r"(\d+)", name) if p != ""]
+
+
+def sibling_key(node: LocationNode) -> tuple:
+    """The order of locations that share a parent: hand-placed first, then the rest by name."""
+    return (node.position is None, node.position or 0, _natural_key(node.name))
+
+
+def path_sort_key(nodes: dict[int, LocationNode], location_id: int) -> list[tuple]:
+    """Sorts locations into walk order: by each ancestor's place in turn."""
+    return [sibling_key(nodes[i]) for i in path_ids(nodes, location_id)]
+
+
+async def walk_order(session: AsyncSession) -> dict[int, list[tuple]]:
+    nodes = await load_nodes(session)
+    return {i: path_sort_key(nodes, i) for i in nodes}
+
+
+async def set_order(session: AsyncSession, parent_id: int | None, ids: list[int] | None) -> None:
+    """Orders the locations inside ``parent_id`` by hand. ``ids`` must name each live one once;
+    None puts them back to A-Z. Archived ones lose their place."""
+    if parent_id is not None:
+        await get_location(session, parent_id)
+    stmt = select(Location).where(
+        Location.parent_id.is_(None) if parent_id is None else Location.parent_id == parent_id
+    )
+    siblings = (await session.scalars(stmt)).all()
+    live = {s.id for s in siblings if s.archived_at is None}
+    if ids is not None and (len(ids) != len(live) or set(ids) != live):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="The locations have changed since you loaded them. Refresh and try again.",
+        )
+    places = {location_id: n for n, location_id in enumerate(ids or [], start=1)}
+    for sibling in siblings:
+        sibling.position = places.get(sibling.id)
+    await session.commit()
 
 
 def path_names(nodes: dict[int, LocationNode], location_id: int) -> list[str]:
@@ -371,6 +409,7 @@ async def move_location(session: AsyncSession, location_id: int, new_parent_id: 
             detail=f"There is already a location called “{location.name}” in the destination.",
         )
     location.parent_id = new_parent_id
+    location.position = None  # its old place means nothing among new siblings
     await session.commit()
     await session.refresh(location)
     return location

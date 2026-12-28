@@ -14,6 +14,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Integer,
     Numeric,
     String,
     UniqueConstraint,
@@ -63,6 +64,9 @@ class Location(Base):
     # LOC-000042. Assigned from the row id at creation, unique, immutable.
     code: Mapped[str] = mapped_column(String, unique=True, nullable=False)
     notes: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Where it comes among its siblings when ordered by hand (the order you walk). NULL sorts
+    # after the numbered ones, by name, so an untouched tree is A-Z and new places go at the end.
+    position: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # The built-in "Awaiting Orders" place: stock put aside for open orders. It has no limit,
     # takes no part in top-ups, is never an item's primary, and is used first.
     is_awaiting_orders: Mapped[bool] = mapped_column(default=False, server_default="0", nullable=False)

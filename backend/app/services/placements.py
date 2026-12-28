@@ -673,7 +673,7 @@ async def tree_summary(session: AsyncSession) -> TreeSummary:
         attention_up.update(locs.path_ids(nodes, loc_id))
     rows = [
         LocationRow(n, own.get(n.id, 0), rolled.get(n.id, 0), n.id in attention_up)
-        for n in sorted(nodes.values(), key=lambda n: (n.parent_id or 0, _natural(n.name), n.id))
+        for n in sorted(nodes.values(), key=lambda n: (n.parent_id or 0, locs.sibling_key(n), n.id))
     ]
     live = [r for r in rows if not r.node.archived]
     unplaced = sum(1 for s in sums.values() if s.primary_path is None and s.total > 0)
@@ -685,13 +685,6 @@ async def tree_summary(session: AsyncSession) -> TreeSummary:
         total_locations=len(live),
         placeable_items=len(sums),
     )
-
-
-def _natural(name: str) -> list:
-    """Natural sort key, so Box2 comes before Box10."""
-    import re
-
-    return [int(p) if p.isdigit() else p.lower() for p in re.split(r"(\d+)", name)]
 
 
 @dataclass

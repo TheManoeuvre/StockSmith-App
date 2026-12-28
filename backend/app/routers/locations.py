@@ -15,6 +15,7 @@ from app.schemas.location import (
     LimitRequest,
     LocationCreate,
     LocationDetailRead,
+    LocationOrderRequest,
     LocationRead,
     LocationTreeRead,
     LocationUpdate,
@@ -56,6 +57,7 @@ def _row_read(row: placements.LocationRow) -> LocationRead:
         code=n.code,
         notes=n.notes,
         archived=n.archived,
+        position=n.position,
         own_items=row.own_items,
         rolled_up_items=row.rolled_up_items,
         needs_attention=row.needs_attention,
@@ -102,6 +104,11 @@ async def generate_range(payload: RangeRequest, session: AsyncSession = Depends(
     tree = await placements.tree_summary(session)
     ids = {c.id for c in created}
     return [_row_read(r) for r in tree.rows if r.node.id in ids]
+
+
+@router.put("/order", status_code=status.HTTP_204_NO_CONTENT)
+async def order_locations(payload: LocationOrderRequest, session: AsyncSession = Depends(get_db)) -> None:
+    await locs.set_order(session, payload.parent_id, payload.ids)
 
 
 @router.get("/export")

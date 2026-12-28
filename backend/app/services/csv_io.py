@@ -520,6 +520,7 @@ async def export_stock_take_csv(session: AsyncSession, stock_take_id: int) -> st
     counted. Ignored on import, like every other read-only column.
     """
     from app.models.stock_take import StockTakeLine
+    from app.services import locations as locs
     from app.services.stock_takes import group_lines
 
     lines = list(
@@ -539,7 +540,7 @@ async def export_stock_take_csv(session: AsyncSession, stock_take_id: int) -> st
     # Rows come out in the same order the count sheet shows them — this is the copy that
     # gets printed and walked around with, so it is the one that most needs to match the
     # shelves. Same call as the screen, so the two cannot drift apart.
-    for grouped in group_lines(lines, materials, products, variants):
+    for grouped in group_lines(lines, materials, products, variants, await locs.walk_order(session)):
         line = grouped.line
         writer.writerow(
             {

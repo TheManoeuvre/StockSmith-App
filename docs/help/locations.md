@@ -21,6 +21,17 @@ location, so a printed label stays valid.
 - **Add child** (on a selected location) makes one inside it.
 - **Generate range** makes a whole run at once. See below.
 
+## Set your walk order
+
+Locations are listed A to Z to begin with (Box2 before Box10). To match the order you walk past
+them, click **Reorder** under the list on the Locations page and use the arrows, then **Done**.
+
+A location moves among the ones beside it, and takes its contents with it: shelves within a room,
+boxes on a shelf. The same order is used everywhere locations are listed, including stock takes by
+location. Locations you add or move afterwards go to the end of their group. **Reset everything to
+A–Z** undoes your ordering. **Export CSV** lists rows in your order, but importing a file doesn't
+set it.
+
 ## Generate a range
 
 To make Box01 to Box05 without typing five names, use **Generate range** and write a pattern with

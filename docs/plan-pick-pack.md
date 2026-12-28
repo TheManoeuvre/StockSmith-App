@@ -238,7 +238,7 @@ not layout.
 
 ## 8. Build order
 
-1. **Manual location order.**
+1. **Manual location order.** Built 2026-12-28 (arrows; no drag yet).
 2. **Pick runs and the pick-list endpoint**, including tick/untick moves. Backend tests first; this
    is where the risk is.
 3. **Pick list on screen and A4 print**, with selection on Orders.

@@ -1091,7 +1091,11 @@ class GroupedLine:
 
 
 def group_lines(
-    lines: list[StockTakeLine], materials: dict, products: dict, variants: dict
+    lines: list[StockTakeLine],
+    materials: dict,
+    products: dict,
+    variants: dict,
+    location_order: dict[int, list[tuple]] | None = None,
 ) -> list[GroupedLine]:
     """Arrange a take's lines the way the stock itself is arranged.
 
@@ -1117,7 +1121,8 @@ def group_lines(
         name, unit = line_display_name(line, materials, products, variants)
         if line.location_id is not None or line.location_label:
             # A by-location sheet is arranged by place, so someone walking the shelves meets
-            # them in order: the path's own natural order, then the item.
+            # them in order: the walk order from the Locations page, then the item. A place
+            # since deleted has only its label, so sorts by that after the rest.
             label = line.location_label or ""
             out.append(
                 GroupedLine(
@@ -1129,7 +1134,12 @@ def group_lines(
                     unit=unit,
                     sort_key=(
                         -1,
-                        [locs._natural_key(part.strip()) for part in label.split(locs.PATH_SEPARATOR.strip()) if part.strip()],
+                        (location_order or {}).get(line.location_id)
+                        or [
+                            (True, 0, locs._natural_key(part.strip()))
+                            for part in label.split(locs.PATH_SEPARATOR.strip())
+                            if part.strip()
+                        ],
                         name.lower(),
                         line.id,
                     ),
