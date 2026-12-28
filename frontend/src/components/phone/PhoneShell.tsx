@@ -5,10 +5,12 @@ import { stockTakesApi } from "../../api/stockTakes";
 import type { CountSuggestion, StockTake } from "../../api/types";
 import appIcon from "../../assets/app-icon.png";
 import { useDevice } from "../../hooks/useDevice";
+import { useReorderList } from "../../hooks/useReorderList";
 import { formatDayMonth } from "../../lib/format";
 import { DevEditionBanner } from "../common/DevEditionBanner";
 import { ErrorBanner } from "../common/ErrorBanner";
 import { SampleWorkspaceBanner } from "../onboarding/SampleWorkspace";
+import { PhoneMaterialDetail, PhoneMaterials, START_FILTERS } from "./PhoneMaterials";
 import { MAX_SIZE, SuggestionCard } from "./SuggestionCard";
 
 const SIZE_KEY = "stocksmith-suggestion-size";
@@ -26,7 +28,12 @@ function savedSize(): number {
  */
 export function PhoneShell() {
   const path = useRouterState({ select: (s) => s.location.pathname });
+  // Held here so the list is as you left it when you come back from a material.
+  const [filters, setFilters] = useState(START_FILTERS);
   if (/^\/stock-takes\/\d+$/.test(path)) return <Outlet />;
+  if (path === "/materials") return <PhoneMaterials filters={filters} onFilters={setFilters} />;
+  const material = /^\/materials\/(\d+)$/.exec(path);
+  if (material) return <PhoneMaterialDetail id={Number(material[1])} />;
   if (path !== "/") return <Navigate to="/" replace />;
   return <PhoneHome />;
 }
@@ -78,6 +85,7 @@ function PhoneHome() {
         )}
         {error && <ErrorBanner error={error} />}
         {!takes && !error && <p className="text-slate-500">Loading…</p>}
+        <MaterialsCard />
         <div
           className={
             !tablet
@@ -119,6 +127,21 @@ function PhoneHome() {
         </div>
       </main>
     </div>
+  );
+}
+
+function MaterialsCard() {
+  const { toReorder } = useReorderList();
+  return (
+    <Link to="/materials" className="mb-6 block rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <span className="block font-semibold">Materials</span>
+      {toReorder != null && (
+        <span className="mt-1 block text-sm text-slate-500">
+          {toReorder === 0 ? "Nothing to reorder" : `${toReorder} to reorder`}
+        </span>
+      )}
+      <span className="mt-2 block text-sm font-semibold text-blue-700">View ›</span>
+    </Link>
   );
 }
 

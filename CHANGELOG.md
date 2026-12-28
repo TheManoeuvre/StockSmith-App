@@ -12,6 +12,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Check what to reorder from your phone or tablet.** Materials grouped into order now, order soon
+  and already on order, with a link to the supplier.
+
 ## [0.32.0] - 2026-12-28
 
 ### Added
