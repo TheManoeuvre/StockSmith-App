@@ -30,6 +30,7 @@ from app.routers import (
     notifications,
     onboarding,
     orders,
+    pick_runs,
     platform_config,
     platforms,
     product_categories,
@@ -177,6 +178,7 @@ app.include_router(manufacturers.router, prefix="/api/v1")
 app.include_router(suppliers.router, prefix="/api/v1")
 app.include_router(builds.router, prefix="/api/v1")
 app.include_router(orders.router, prefix="/api/v1")
+app.include_router(pick_runs.router, prefix="/api/v1")
 app.include_router(platforms.router, prefix="/api/v1")
 app.include_router(fee_config.router, prefix="/api/v1")
 app.include_router(platform_config.router, prefix="/api/v1")

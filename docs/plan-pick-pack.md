@@ -130,6 +130,9 @@ Consequences for the build:
 - Orders cancelled mid-run leave stock in Awaiting Orders; the existing surplus list should pick it
   up. Test this for products and packaging.
 - Calculated in the backend, one endpoint for screen, print and phone.
+- **Orders on other lists have first claim** on what is in Awaiting Orders, and shelf units another
+  open list is heading for aren't offered twice.
+- A list finished with lines unticked or not found leaves those orders pickable again.
 
 Placement moves are recorded in `placement_events` as usual (`plan-locations.md` §3).
 
@@ -239,7 +242,7 @@ not layout.
 ## 8. Build order
 
 1. **Manual location order.** Built 2026-12-28 (arrows; no drag yet).
-2. **Pick runs and the pick-list endpoint**, including tick/untick moves. Backend tests first; this
+2. **Pick runs and the pick-list endpoint**, including tick/untick moves. Built 2026-12-28. Backend tests first; this
    is where the risk is.
 3. **Pick list on screen and A4 print**, with selection on Orders.
 4. **Phone picking**, with "Pick ready orders".
