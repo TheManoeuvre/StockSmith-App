@@ -27,6 +27,12 @@ class LocationUpdate(BaseModel):
     parent_id: int | None = None
 
 
+class LocationOrderRequest(BaseModel):
+    parent_id: int | None = None
+    # Every live location inside the parent, in walk order. None goes back to A-Z.
+    ids: list[int] | None = None
+
+
 class LocationRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -36,6 +42,7 @@ class LocationRead(BaseModel):
     code: str
     notes: str | None
     archived: bool
+    position: int | None = None
     own_items: int
     rolled_up_items: int
     needs_attention: bool

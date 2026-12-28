@@ -40,6 +40,7 @@ from app.schemas.stock_take import (
     UnresolvedVariance,
 )
 from app.routers.products import _get_main_image_asset_id_by_product
+from app.services import locations as locs
 from app.services import abc, count_suggestions, forecasting, placements, stock_take_locations, stock_takes
 from app.services.placement_hooks import ItemRef
 from app.services.csv_io import export_stock_take_csv, import_stock_take_csv
@@ -218,7 +219,7 @@ async def _read_take(session: AsyncSession, take: StockTake) -> StockTakeDetail:
     # Arranged the way the stock is arranged, not the order the rows happen to have been
     # created in. See services/stock_takes.group_lines — the CSV and the variances list go
     # through the same call, which is the only reason all three agree.
-    grouped = stock_takes.group_lines(lines, materials, products, variants)
+    grouped = stock_takes.group_lines(lines, materials, products, variants, await locs.walk_order(session))
     costs = await stock_takes.line_unit_costs(session, lines, materials, products, variants)
     unassigned = (
         await stock_take_locations.unassigned_by_line(session, lines) if take.status is StockTakeStatus.open else {}
@@ -291,7 +292,7 @@ async def list_unresolved_variances(session: AsyncSession = Depends(get_db)) -> 
             stock_take_id=take_by_line[g.line.id].id,
             stock_take_closed_at=take_by_line[g.line.id].closed_at,
         )
-        for g in stock_takes.group_lines(lines, materials, products, variants)
+        for g in stock_takes.group_lines(lines, materials, products, variants, await locs.walk_order(session))
     ]
 
 

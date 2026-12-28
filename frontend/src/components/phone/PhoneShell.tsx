@@ -8,6 +8,7 @@ import { useDevice } from "../../hooks/useDevice";
 import { formatDayMonth } from "../../lib/format";
 import { DevEditionBanner } from "../common/DevEditionBanner";
 import { ErrorBanner } from "../common/ErrorBanner";
+import { PhonePicking } from "../picking/PhonePicking";
 import { SampleWorkspaceBanner } from "../onboarding/SampleWorkspace";
 import { MAX_SIZE, SuggestionCard } from "./SuggestionCard";
 
@@ -26,7 +27,7 @@ function savedSize(): number {
  */
 export function PhoneShell() {
   const path = useRouterState({ select: (s) => s.location.pathname });
-  if (/^\/stock-takes\/\d+$/.test(path)) return <Outlet />;
+  if (/^\/(stock-takes|pick-lists)\/\d+$/.test(path)) return <Outlet />;
   if (path !== "/") return <Navigate to="/" replace />;
   return <PhoneHome />;
 }
@@ -87,6 +88,9 @@ function PhoneHome() {
                 : "grid grid-cols-2 items-start gap-4"
           }
         >
+          <Section title="Picking" className={tablet && !device.wide ? "col-span-2" : ""}>
+            <PhonePicking />
+          </Section>
           {open.length > 0 && (
             <Section title="Stock takes" className={tablet && !device.wide ? "col-span-2" : ""}>
               <ul className={tablet && !device.wide ? "grid grid-cols-2 gap-3" : "flex flex-col gap-3"}>

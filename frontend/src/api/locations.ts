@@ -14,6 +14,8 @@ export interface LocationRow {
   code: string;
   notes: string | null;
   archived: boolean;
+  /** Place among its siblings when ordered by hand; null or absent sorts after those, by name. */
+  position?: number | null;
   /** Items placed directly in this location. */
   own_items: number;
   /** Items placed here or anywhere beneath it. */
@@ -221,6 +223,9 @@ export const locationsApi = {
     api.post<void>("/placements/top-ups/unskip", { ...ref, location_id }),
   topUps: () => api.get<TopUp[]>("/placements/top-ups"),
   tree: () => api.get<LocationTree>("/locations"),
+  /** Every live location inside the parent, in walk order; null puts them back to A–Z. */
+  setOrder: (parent_id: number | null, ids: number[] | null) =>
+    api.put<void>("/locations/order", { parent_id, ids }),
   get: (id: number) => api.get<LocationDetail>(`/locations/${id}`),
   create: (body: { name: string; parent_id: number | null; notes?: string | null }) =>
     api.post<LocationRow>("/locations", body),

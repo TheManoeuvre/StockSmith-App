@@ -1,8 +1,9 @@
 # Plan — Pick list, pack list and box stickers
 
 Written 2026-11-26 against 0.29.x, straight after storage locations (PR #316) landed. Revised
-2026-12-27 against 0.31.0 to add a phone view and catch up with later changes. **Planning only —
-nothing here is built.** Buyer names are deliberately out of the first build (§7).
+2026-12-27 against 0.31.0 to add a phone view, and 2026-12-28 against 0.32.0: **the first build is
+the pick list only**, picking now moves stock to Awaiting Orders, and location order becomes manual.
+Pack list and stickers (§5–§7) are later. **The pick list is built; the rest is a plan.** Buyer names are deliberately out of the first build (§7).
 
 Today there is nothing between "this order is ready to ship" and "it's in a box". This plan adds
 three outputs that close that gap, all driven from a selection of ready-to-ship orders:
@@ -31,6 +32,18 @@ The pick list can be printed or worked through on a phone (§4.6).
 | Does picking change the order? | **No "picked" status** (2026-12-27) | Ticks live in the run. Warn if an order is already in an unfinished run. |
 | Part-allocated orders? | **Not selectable at first** (2026-12-27) | Only fully ready orders, even though part-allocated ones can be shipped. |
 | Who is the pack list for? | **The bench only, at first** (2026-12-27) | No buyer name needed. A slip for the parcel would be a later change. |
+| First build? | **Pick list only** (2026-12-28) | Pack list and box stickers wait. |
+| What order is the walk in? | **A manual location order** (2026-12-28) | Locations default to A–Z and can be reordered (§4.1). |
+| Which place, if there are several? | **Primary first, then fullest others** (2026-12-28) | Same order shipping deducts in. |
+| Does picking move stock? | **Yes — each tick moves it to Awaiting Orders** (2026-12-28) | Replaces "a run moves no stock". Unticking moves it back (§4.2). Totals don't change. |
+| Is Awaiting Orders picked from? | **No, never** (2026-12-28) | It is the destination. Stock already there is noted, not walked to. |
+| Is packaging moved too? | **Yes** (2026-12-28) | One rule for every line. |
+| Starting a run on the phone? | **"Pick Ready Orders"** (2026-12-28) | No need to choose orders on the computer first. |
+| Order numbers on each row? | **Shown** (2026-12-28) | Helps sorting at the packing desk. |
+| Bundles? | **None sold** (2026-12-28) | No bundle handling. |
+| Where do personalised units wait? | **Awaiting Orders** (2026-12-28) | So they are never on the walk. |
+| How does a paper pick get recorded? | **"Mark all picked"** (2026-12-28) | Then untick anything not found. |
+| Short shelf? | **Enter how many were found** (2026-12-28) | That many move; the rest becomes a new line at the next place, or "not found". The shelf's recorded figure isn't corrected — that's a stock take. |
 
 ---
 
@@ -60,125 +73,90 @@ printing (labels are bought and printed in Etsy's and eBay's own tools — see �
 one label over the page, so it cannot print a batch or follow Settings › Labels. Use the location
 labels route as the pattern.
 
-### 2.1 Related work not yet merged (as of 2026-12-27)
+### 2.1 Related work
 
-- **Phone and tablet access** — branch `claude/admiring-wozniak-1i74ve`, `docs/plan-mobile-access.md`.
-  Serves the app over the home network behind an off-by-default setting with QR pairing, and has a
-  phone stock-take screen. Its build order already lists "review and pick open orders". The phone
-  pick screen here should build on it, not repeat it.
-- **Work flow** — branch `claude/gifted-galileo-0gjzwv`, `docs/plan-workflow.md`. A "what next"
-  page whose Pack and Ship cards overlap the pack list. Keep pick and pack independent of it, so
-  neither waits on the other.
+- **Phone and tablet access** shipped in 0.32.0 (`PhoneShell.tsx`, `docs/help/phone-and-tablet.md`).
+  Picking is a new section on the phone home screen.
+- **Work flow** — branch `claude/gifted-galileo-0gjzwv`, not merged. Keep picking independent of it.
 
 ---
 
 ## 3. User flow
 
-1. **Orders list (PC):** tick the ready-to-ship orders you're processing (plus "select all ready").
-2. A bar appears: **Print pick list · Pick on phone · Print pack list · Print box stickers**.
-3. Orders that can't go yet are shown unselectable with the reason (box check outstanding,
-   cancellation pending review, unmapped items, not fully allocated). An order already in an
-   unfinished pick run can be selected, with a warning.
-4. Pick first, on paper or on the phone. Walk the shelves in order, tick off, take the pile to the
-   packing desk.
-5. Pack list: one page per order. Pack, stick the sticker on the box, label from the marketplace.
+1. **Computer:** on Orders, tick orders (or **Pick ready orders**) and create the pick list.
+   **Phone:** tap **Pick ready orders** on the home screen.
+2. Orders that can't go are left out with the reason: box check outstanding, cancellation pending
+   review, unmapped items, not fully allocated. Orders already on an open pick list are skipped by
+   "Pick ready orders", and warned about if ticked by hand.
+3. See it on screen, print it on A4, or work through it on the phone.
+4. Walk in location order. Each tick means "I've moved this to Awaiting Orders".
+5. **Finish** closes the list.
 
-"Ready to ship" follows whatever `orderFulfilment()` calls the ship-ready state; confirm the exact
-rule against it at build time rather than restating it here. That rule does not look at the box
-check, so apply the box gate (§5.2) as well.
+"Ready to ship" follows `orderFulfilment()`; also apply the box gate (§5.2).
 
 ---
 
 ## 4. Pick list
 
-### 4.1 Layout
+### 4.1 Location order
 
-Grouped by location in shelf order, then by item. Each row: item name and variant, SKU,
-**total quantity**, and a tick box. Example:
+- Siblings can be reordered (rooms, shelves in a room, boxes on a shelf). The walk follows the tree.
+- Needs a position on `locations`. Existing ones are seeded from today's A–Z order; new ones go at
+  the end of their siblings.
+- The same order applies everywhere locations are listed, including count sheets, so screens agree.
+- Awaiting Orders is not part of the walk.
 
-```
-Office › Shelf 01 › Grey Box 03
-  [ ] Bottle opener – Walnut          10
-Office › Shelf 02
-  [ ] Postal box, small               10
-No location recorded
-  [ ] Gift tag                         4
-```
+### 4.2 What each line is, and what a tick does
 
-- Products and packaging in one list, sorted by location only. A "Products / Packaging" label on
-  each row, not separate sections, so one walk covers both.
-- Footer: number of orders, number of lines, a printed date. A small order-number list per row
-  ("#1042 ×2, #1051 ×8") is optional and off by default to keep the sheet short.
-- Items with no placement fall into a **No location recorded** group at the end — never dropped.
+The quantity needed is what is **allocated and not yet shipped** on each line; for packaging, the
+kitting allocation's `reserved_qty`. Totals are summed across the run, then:
 
-### 4.2 Multi-place items (the one piece of real logic)
+1. **Already in Awaiting Orders** (including personalised units) is taken off first and listed in a
+   short note with no tick box.
+2. The rest comes from the **primary** place, then other places fullest first.
+3. Anything with no placement goes under **No location recorded**, at the end.
 
-The quantity to pick is what is **allocated and not yet shipped** on each line, not what was
-ordered. For packaging it is the kitting allocation's `reserved_qty`.
+Ticking a line moves that quantity from its place to Awaiting Orders (for unplaced stock, places it
+there). Unticking moves it back. This is a placement move, so stock totals don't change, and
+shipping already deducts from Awaiting Orders first.
 
-For each item the server takes the total needed across the selected orders and fills it from:
+Consequences for the build:
 
-1. **Awaiting Orders**, the stock set aside for waiting orders;
-2. then the **primary** place, up to the quantity placed there;
-3. then other places, fullest first, only for what those couldn't cover;
-4. any remainder (stock exists but isn't placed) goes under **No location recorded**.
+- **The run stores its lines** (item, source, quantity, orders, ticked) when created. Recalculating
+  after a move would change the list under the picker's feet.
+- **An emptied shelf stays the item's usual place.** `move_item` deletes a placement that reaches
+  zero; a pick move must keep the zero row and its primary flag.
+- Orders cancelled mid-run leave stock in Awaiting Orders; the existing surplus list should pick it
+  up. Test this for products and packaging.
+- Calculated in the backend, one endpoint for screen, print and phone.
+- **Materials on the Default kitting BOM are left off** (added 2026-12-28): labels and other
+  every-parcel items are kept at the packing bench. Shipping still deducts them.
+- **An order can be on one open list at a time.**
+- **Orders on other lists have first claim** on what is in Awaiting Orders, and shelf units another
+  open list is heading for aren't offered twice.
+- A list finished with lines unticked or not found leaves those orders pickable again.
 
-So one item can appear on two rows, e.g. "8 from Shelf 1, 2 from Loft". This is done **in the
-backend** (one endpoint, unit-tested) rather than in the browser, so the screen can't disagree
-with itself and the same result serves the pack list.
-
-This is the order stock deductions use (`_take_order`, used by `apply_stock_delta`). Share that
-code rather than restating it, so the list and the figures after shipping agree. The order page's
-"Pick from" shows only the primary place, so it can differ from the pick list; decide at build
-time whether to change it.
-
-Placements sit beside the stock ledger, not in it (`plan-locations.md` §3), so this only reads —
-it never moves stock.
+Placement moves are recorded in `placement_events` as usual (`plan-locations.md` §3).
 
 ### 4.3 Substitutions
 
-The order page keeps substituted lines grouped together on purpose. The pick list works from the
-**current** lines' items, so a substituted-in variant or a different product appears as itself. A
-line left at 0 by a substitution is skipped. Pack list keeps the order's own line order and labels
-the substitution. Both match what the order page shows.
+The pick list works from the **current** lines' items. A line left at 0 by a substitution is skipped.
 
-### 4.4 Personalised units
+### 4.4 Layout
 
-Units built or personalised for one line (`custom_qty`) belong to that buyer. List them **per
-order**, with the buyer's text, never summed with blank stock: "Keyring — 'Sam' (#1042) ×1". The
-rest of the line is picked from the shelf as normal.
+Each row: tick box, item, SKU, Products/Packaging label, order numbers with quantities, total.
+Personalised units show the buyer's text in the "already there" note.
 
-No shelf is recorded per personalised unit, yet they count towards the item's stock. Settle at
-build time how the fill in §4.2 treats them, and test an item that has both kinds on one shelf.
+### 4.5 Left out
 
-### 4.5 Left out of the first build
-
-- **Replacement parcels.** Their stock is deducted when the parcel is recorded and there is no
-  draft state, so there is nothing left to pick from. Including them needs a model change.
-- **Bundles.** Not yet worked out. No bundle handling was found in allocation or shipping, so how a
-  bundle line should be picked (as the bundle or as its components) needs checking first.
+- **Replacement parcels** — stock is deducted when recorded, so there is nothing to pick.
+- **Bundles** — none sold.
 
 ### 4.6 Phone view
 
-A phone screen for the walk, in shelf order, with large quantities and tap-to-tick:
-
-```
-Shelf 02 › Grey box 3             4 of 11
-[x] Bottle opener, walnut             ×10
-[ ] Postal box, small                  ×4
-[ ] Keyring — "Sam" (#1042)            ×1
-```
-
-- **One endpoint** serves the printed list and the phone, so they cannot disagree.
-- **Pick run.** The selection and its ticks are saved, so the phone can open what was chosen on
-  the PC and survive a lock or reload. A run moves no stock and changes no order status. Settle at
-  build time when a run counts as finished, and what happens if an order in it changes.
-- **No camera scanning.** Phone access is plain HTTP on the home network, and live camera access
-  needs HTTPS. Tapping works; a keyboard-style Bluetooth scanner should too (untested).
-- **The PC must be on and awake** with StockSmith running. There is no offline mode, so the
-  printed list is the fallback.
-- **Printing stays on the PC.** The list and the stickers use different paper and printers, so they
-  are separate print actions.
+Large rows in walk order, tap to tick. The run is saved, so it survives a lock or reload and both
+devices show the same ticks. Plain HTTP on the home network, so no camera scanning, and the computer
+must be on. Printing stays on the computer.
 
 ---
 
@@ -265,49 +243,31 @@ not layout.
 
 ## 8. Build order
 
-0. **Merge phone access** (§2.1). Only the phone pick screen in step 3 depends on it.
-1. **Selection on the Orders list** — checkboxes, "select all ready", unselectable-with-reason.
-2. **Pick runs and the pick-list endpoint**, including packaging, the fill order (§4.2), personalised units (§4.4)
-   and the No-location group. Backend tests first; this is where the risk is.
-3. **Printed pick list and phone pick screen.**
-4. **Pack list** — one page per order, highlighted multi-quantity lines, box panel.
-5. **Box stickers** — N from confirmed boxes, label sizes, barcode.
-6. **Buyer name** — only after the §7 gate, as its own change.
-
-Each step ships with its own help and sample data (§9). 1 to 3 already give a working pick list.
+1. **Manual location order.** Built 2026-12-28 (arrows; no drag yet).
+2. **Pick runs and the pick-list endpoint**, including tick/untick moves. Built 2026-12-28. Backend tests first; this
+   is where the risk is.
+3. **Pick list on screen and A4 print**, with selection on Orders. Built 2026-12-28.
+4. **Phone picking**, with "Pick ready orders". Built 2026-12-28.
+5. Later: pack list, box stickers, then buyer name (only after the §7 gate).
 
 ---
 
 ## 9. Onboarding & docs impact
 
-- **Seed / defaults:** none. Nothing here needs a default.
-- **Setup order / checklist:** none. It's useful only once orders and locations exist; it adds no
-  setup step. Connecting a phone is covered by the phone access work. Without locations the pick
-  list still works — everything lands in "No location recorded" — and should say "Set up locations
-  to sort this by shelf" with a `HelpLink`.
-- **Empty states and intros:** the Orders list needs a one-line explanation when nothing is
-  ready to ship; the print screen needs a "nothing selected" state.
-- **Help:** new `docs/help/picking-and-packing.md`, its slug in `HELP_SECTIONS` and a link from
-  `docs/help/README.md` (the help test fails otherwise). Update `locations.md` (it currently
-  describes only per-line "Pick from"), `concepts.md` and the box-check section of
-  `material-categories.md`. Update the "location-sorted pick list" note in `plan-locations.md` §10,
-  and the phone help page from the phone access branch (`phone-and-tablet.md`).
-- **Existing docs made wrong:** `plan-locations.md` §10's "not built" line; the sample workspace
-  should include a few ready-to-ship orders across several locations so the feature can be tried.
-- **Market-specific:** nothing UK-specific in the first build. Paper size must be a setting (A4
-  default is UK-ish; Letter elsewhere) and dates and numbers follow the computer's locale. The
-  Royal Mail service name is just the shipping profile's own name. The buyer-name step is the
-  market-sensitive one (data protection differs by country).
+- **Seed / defaults:** location positions seeded from A–Z. Paper size should be a setting (A4 is
+  UK-ish; Letter elsewhere).
+- **Setup order / checklist:** none. Without locations the list still works, everything under "No
+  location recorded", with a `HelpLink` to set them up.
+- **Empty states:** nothing ready to pick; no open pick list on the phone.
+- **Help:** new `docs/help/picking-and-packing.md` (slug in `HELP_SECTIONS`, link from the help
+  README); update `locations.md` (reordering), `concepts.md`, `phone-and-tablet.md`.
+- **Existing docs made wrong:** `plan-locations.md` §10 "not built"; anything saying locations are
+  listed A–Z. The sample workspace needs a few ready-to-ship orders across several locations.
+- **Market-specific:** nothing UK-specific. Dates and numbers follow the computer's locale.
 
 ---
 
 ## 10. Open questions
 
-1. **Bundles:** are any sold, and is each made up on a shelf or gathered from its parts when an
-   order comes in (§4.5)?
-2. **Personalised units:** once made, where do they wait before packing (§4.4)? If it is always
-   the same place, the pick list can send you there.
-3. **Order-number-per-row on the pick list:** on or off by default (§4.1)?
-4. **"Pick from" on the order page:** change it to match the pick list (§4.2)?
-5. **Work flow:** is that branch still wanted, or parked (§2.1)?
-6. **Etsy terms:** who reads them and when — this blocks §7 only, nothing else.
+1. **"Pick from" on the order page:** change it to match the pick list?
+2. **Etsy terms:** blocks §7 only.

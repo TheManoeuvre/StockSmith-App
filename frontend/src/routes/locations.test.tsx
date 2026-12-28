@@ -192,3 +192,19 @@ describe("Locations page", () => {
     expect(await screen.findByRole("dialog", { name: "Move 3 locations" })).toBeInTheDocument();
   });
 });
+
+describe("Walk order", () => {
+  it("reorder mode sends the new sibling order", async () => {
+    const put = vi.fn(() => undefined);
+    const tree = { ...EMPTY_TREE, locations: [row(1, "Loft", null), row(2, "Office", null)], total_locations: 2 };
+    renderAt("/locations", [
+      { method: "GET", path: "/locations", respond: () => tree },
+      { method: "PUT", path: "/locations/order", respond: put },
+    ]);
+    fireEvent.click(await screen.findByRole("button", { name: "Reorder" }, WAIT));
+    expect(screen.getByRole("button", { name: "Move Loft up" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Move Office up" }));
+    await vi.waitFor(() => expect(put).toHaveBeenCalled());
+    expect(JSON.stringify(put.mock.calls[0])).toContain("[2,1]");
+  });
+});
