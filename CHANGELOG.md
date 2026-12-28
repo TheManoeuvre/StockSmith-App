@@ -12,6 +12,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-28
+
 ### Added
 
 - **Use StockSmith on a phone or tablet on your home network.** Turn on Settings → Connection →
@@ -36,6 +38,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Putting new stock away** now comes filled in: waiting orders first (in a new **Awaiting Orders**
+  location), then the usual place up to its limit, then overflow. You confirm it.
 - **"Typical reorder qty" on a material is now called "Pack size".** It works as before and your
   values are kept. In the materials CSV the column is now `pack_size`; files exported earlier still
   import.
@@ -47,9 +51,6 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - Etsy personalisation text is now picked up in the format Etsy's current documentation describes.
-
-### Fixed
-
 - **Listings no longer offer what's already promised to waiting orders.** An order that still had to
   be made didn't reduce the quantity sent to Etsy and eBay, so materials for 10 with 8 orders waiting
   could still be listed as 10. The materials and packaging those orders need are now taken off first,
