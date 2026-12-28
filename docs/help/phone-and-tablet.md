@@ -55,6 +55,9 @@ Tap **Materials** on the home screen. You can look, but not change anything.
 The label on the right is how many weeks your stock will last. A material without enough sales
 history shows **Below level** instead, and is only listed once it drops to its reorder level.
 
+Anything at or below its reorder level is listed, even if the stock would last a long time. If that
+happens, lower its reorder level on the computer.
+
 Use **Search**, the category list, or **All** to find anything else. Tap a material for its stock,
 reorder level and supplier. Tap the supplier card to open the material's product page, or the
 supplier's website if it has none. Add either address on the computer.
