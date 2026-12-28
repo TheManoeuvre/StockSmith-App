@@ -4,6 +4,9 @@ A pick list is everything to collect for a set of orders, in the order you walk 
 products and the packaging, with the place each is kept. Ticking a line records that you've moved
 it to **Awaiting Orders**, the place for stock put aside for orders.
 
+Packaging on your **Default kitting BOM** (in Settings) is left off: it goes in every parcel, so
+keep it where you pack.
+
 ## Before you start
 
 Picking works without [locations](locations.md), but everything then shows under **No location

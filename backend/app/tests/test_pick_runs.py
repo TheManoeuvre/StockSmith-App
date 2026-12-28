@@ -5,7 +5,7 @@ from decimal import Decimal
 import pytest
 from fastapi import HTTPException
 
-from app.models.kitting import ProductKittingMaterial
+from app.models.kitting import DefaultKittingMaterial, ProductKittingMaterial
 from app.models.material import LegacyMaterialCategory, Material, MaterialAdjustmentMode, MaterialUnit
 from app.models.order import Order, OrderLine, OrderStatus
 from app.models.pick_run import PickLineState
@@ -201,6 +201,20 @@ async def test_packaging_is_picked_too(session):
     await pick_runs.pick_all(session, run.id)
     ref = ItemRef(material_id=box.id)
     assert await _where(session, ref) == {await _awaiting(session): 1}
+
+
+async def test_default_packaging_is_left_off(session):
+    product, *_ = await _setup(session)
+    label = Material(name="Shipping label", category=LegacyMaterialCategory.other, unit=MaterialUnit.each)
+    session.add(label)
+    await session.commit()
+    await create_adjustment(session, label.id, MaterialAdjustmentMode.adjust, Decimal(10), "opening")
+    session.add(ProductKittingMaterial(product_id=product.id, material_id=label.id, qty_required=1))
+    session.add(DefaultKittingMaterial(material_id=label.id, qty_required=1))
+    await session.commit()
+    await _order(session, product, 1)
+    run = await pick_runs.create(session, None)
+    assert [l["product_id"] for l in (await pick_runs.read(session, run.id))["lines"]] == [product.id]
 
 
 async def test_part_allocated_orders_are_left_out(session):

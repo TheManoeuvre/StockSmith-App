@@ -12,7 +12,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.kitting import OrderKittingAllocation
+from app.models.kitting import DefaultKittingMaterial, OrderKittingAllocation
 from app.models.material import Material
 from app.models.order import Order, OrderLine
 from app.models.pick_run import PickLineState, PickRun, PickRunLine, PickRunOrder
@@ -156,9 +156,15 @@ async def _need(session: AsyncSession, order_ids: list[int]) -> _Need:
                 need.personalised.append((ref, order_id, Decimal(custom), line.variation_text))
             if qty > custom:
                 share(ref, order_id, Decimal(qty - custom))
+    # What goes in every parcel (labels and the like) is to hand where you pack, so isn't walked for.
+    at_the_bench = select(DefaultKittingMaterial.material_id)
     packaging = await session.scalars(
         select(OrderKittingAllocation)
-        .where(OrderKittingAllocation.order_id.in_(order_ids), OrderKittingAllocation.reserved_qty > 0)
+        .where(
+            OrderKittingAllocation.order_id.in_(order_ids),
+            OrderKittingAllocation.reserved_qty > 0,
+            OrderKittingAllocation.material_id.not_in(at_the_bench),
+        )
         .order_by(OrderKittingAllocation.id)
     )
     by_order: dict[int, list] = {}

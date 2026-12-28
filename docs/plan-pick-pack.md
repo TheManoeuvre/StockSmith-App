@@ -129,6 +129,8 @@ Consequences for the build:
 - Orders cancelled mid-run leave stock in Awaiting Orders; the existing surplus list should pick it
   up. Test this for products and packaging.
 - Calculated in the backend, one endpoint for screen, print and phone.
+- **Materials on the Default kitting BOM are left off** (added 2026-12-28): labels and other
+  every-parcel items are kept at the packing bench. Shipping still deducts them.
 - **An order can be on one open list at a time.**
 - **Orders on other lists have first claim** on what is in Awaiting Orders, and shelf units another
   open list is heading for aren't offered twice.

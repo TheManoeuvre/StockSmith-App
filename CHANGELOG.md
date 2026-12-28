@@ -15,7 +15,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - **Pick lists.** On Orders, choose **Pick ready orders** or tick some and **Create pick list**:
-  products and packaging in the order you walk past them, on screen, on A4 or Letter, or on your
+  products and packaging (not what's on your
+  Default kitting BOM) in the order you walk past them, on screen, on A4 or Letter, or on your
   phone. Ticking a line moves that stock to Awaiting Orders.
 - **Set the order you walk your locations in.** Click **Reorder** on the Locations page. Lists,
   pickers, labels and stock takes by location follow it. Untouched locations stay A to Z.
