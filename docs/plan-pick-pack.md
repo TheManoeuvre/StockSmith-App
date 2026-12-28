@@ -3,8 +3,7 @@
 Written 2026-11-26 against 0.29.x, straight after storage locations (PR #316) landed. Revised
 2026-12-27 against 0.31.0 to add a phone view, and 2026-12-28 against 0.32.0: **the first build is
 the pick list only**, picking now moves stock to Awaiting Orders, and location order becomes manual.
-Pack list and stickers (§5–§7) are later. **Planning only —
-nothing here is built.** Buyer names are deliberately out of the first build (§7).
+Pack list and stickers (§5–§7) are later. **The pick list is built; the rest is a plan.** Buyer names are deliberately out of the first build (§7).
 
 Today there is nothing between "this order is ready to ship" and "it's in a box". This plan adds
 three outputs that close that gap, all driven from a selection of ready-to-ship orders:
@@ -130,6 +129,7 @@ Consequences for the build:
 - Orders cancelled mid-run leave stock in Awaiting Orders; the existing surplus list should pick it
   up. Test this for products and packaging.
 - Calculated in the backend, one endpoint for screen, print and phone.
+- **An order can be on one open list at a time.**
 - **Orders on other lists have first claim** on what is in Awaiting Orders, and shelf units another
   open list is heading for aren't offered twice.
 - A list finished with lines unticked or not found leaves those orders pickable again.
@@ -244,8 +244,8 @@ not layout.
 1. **Manual location order.** Built 2026-12-28 (arrows; no drag yet).
 2. **Pick runs and the pick-list endpoint**, including tick/untick moves. Built 2026-12-28. Backend tests first; this
    is where the risk is.
-3. **Pick list on screen and A4 print**, with selection on Orders.
-4. **Phone picking**, with "Pick ready orders".
+3. **Pick list on screen and A4 print**, with selection on Orders. Built 2026-12-28.
+4. **Phone picking**, with "Pick ready orders". Built 2026-12-28.
 5. Later: pack list, box stickers, then buyer name (only after the §7 gate).
 
 ---

@@ -177,6 +177,8 @@ be renamed or archived. For materials, a delivery only goes there if the stock y
 couldn't cover the waiting orders. If an order is cancelled, **Top-ups** lists what is no longer
 needed there.
 
+Ticking a line on a [pick list](picking.md) also moves stock there.
+
 ## When the numbers drift
 
 If more is placed than is in stock (say you used some from a split item), the item is marked

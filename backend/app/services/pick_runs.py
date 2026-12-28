@@ -66,19 +66,29 @@ async def _why_not(session: AsyncSession, order: Order, lines: list[OrderLine], 
     return None
 
 
-async def _on_a_list(session: AsyncSession) -> set[int]:
-    """Orders "Pick ready orders" leaves alone: on an open list, or fully picked on a finished one."""
-    runs = {r.id: r for r in await session.scalars(select(PickRun))}
+async def _on_open_list(session: AsyncSession) -> dict[int, int]:
+    """order id -> the open list it is on. It can't go on another, or it'd be collected twice."""
+    rows = await session.execute(
+        select(PickRunOrder.order_id, PickRunOrder.run_id)
+        .join(PickRun, PickRun.id == PickRunOrder.run_id)
+        .where(PickRun.finished_at.is_(None))
+    )
+    return dict(rows.all())
+
+
+async def _picked_already(session: AsyncSession) -> set[int]:
+    """Orders fully picked on a finished list: "Pick ready orders" passes over them."""
     unpicked: dict[int, set[int]] = {}  # run -> orders with something not collected
     for line in await session.scalars(
         select(PickRunLine).where(PickRunLine.state.in_([PickLineState.to_pick, PickLineState.not_found]))
     ):
         unpicked.setdefault(line.run_id, set()).update(o for o, _ in line.orders)
-    done: set[int] = set()
-    for row in await session.scalars(select(PickRunOrder)):
-        if runs[row.run_id].finished_at is None or row.order_id not in unpicked.get(row.run_id, set()):
-            done.add(row.order_id)
-    return done
+    rows = await session.execute(
+        select(PickRunOrder.order_id, PickRunOrder.run_id)
+        .join(PickRun, PickRun.id == PickRunOrder.run_id)
+        .where(PickRun.finished_at.is_not(None))
+    )
+    return {order_id for order_id, run_id in rows if order_id not in unpicked.get(run_id, set())}
 
 
 @dataclass
@@ -98,12 +108,14 @@ async def readiness(session: AsyncSession) -> Readiness:
     ).all()
     lines = await _lines_of(session, [o.id for o in orders])
     flagged = await box_check.flagged_material_ids(session)
-    listed = await _on_a_list(session)
+    listed, picked = await _on_open_list(session), await _picked_already(session)
     result = Readiness([], {})
     for order in orders:
         reason = await _why_not(session, order, lines[order.id], flagged)
-        if reason is None and order.id in listed:
-            reason = "Already on a pick list."
+        if order.id in listed:
+            reason = f"On pick list #{listed[order.id]}."
+        elif reason is None and order.id in picked:
+            reason = "Already picked."
         if reason is None:
             result.ready.append(order.id)
         else:
@@ -221,9 +233,12 @@ async def create(session: AsyncSession, order_ids: list[int] | None) -> PickRun:
         found = {o.id: o for o in await session.scalars(select(Order).where(Order.id.in_(order_ids)))}
         lines = await _lines_of(session, order_ids)
         flagged = await box_check.flagged_material_ids(session)
+        listed = await _on_open_list(session)
         for order_id in order_ids:
             if order_id not in found:
                 raise _bad(f"Order #{order_id} doesn’t exist.", status.HTTP_404_NOT_FOUND)
+            if order_id in listed:
+                raise _bad(f"Order #{order_id} is already on pick list #{listed[order_id]}.", status.HTTP_409_CONFLICT)
             reason = await _why_not(session, found[order_id], lines[order_id], flagged)
             if reason:
                 raise _bad(f"Order #{order_id} can’t be picked: {reason}")
@@ -440,6 +455,14 @@ async def read(session: AsyncSession, run_id: int) -> dict:
     """The list in walk order, "no location" after the shelves."""
     run = await get_run(session, run_id)
     nodes = await locs.load_nodes(session)
+    order_ids = list(
+        await session.scalars(select(PickRunOrder.order_id).where(PickRunOrder.run_id == run_id).order_by(PickRunOrder.id))
+    )
+    # The number the person knows the order by: the store's, or ours.
+    refs = {
+        o.id: o.external_order_id or str(o.id)
+        for o in await session.scalars(select(Order).where(Order.id.in_(order_ids)))
+    }
     lines = list(await session.scalars(select(PickRunLine).where(PickRunLine.run_id == run_id)))
     out = []
     for line in lines:
@@ -466,7 +489,7 @@ async def read(session: AsyncSession, run_id: int) -> dict:
                 "location_path": locs.path_names(nodes, line.location_id) if line.location_id else None,
                 "qty": Decimal(line.qty),
                 "state": line.state,
-                "orders": [{"order_id": o, "qty": Decimal(q)} for o, q in line.orders],
+                "orders": [{"order_id": o, "ref": refs.get(o, str(o)), "qty": Decimal(q)} for o, q in line.orders],
                 "note": line.note,
             }
         )
@@ -478,14 +501,12 @@ async def read(session: AsyncSession, run_id: int) -> dict:
             l["id"],
         )
     )
-    order_ids = list(
-        await session.scalars(select(PickRunOrder.order_id).where(PickRunOrder.run_id == run_id).order_by(PickRunOrder.id))
-    )
     return {
         "id": run.id,
         "created_at": run.created_at,
         "finished_at": run.finished_at,
         "order_ids": order_ids,
+        "order_refs": [refs[i] for i in order_ids if i in refs],
         "lines": out,
     }
 

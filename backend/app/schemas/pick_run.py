@@ -24,6 +24,7 @@ class PickRequest(BaseModel):
 
 class PickOrderShare(BaseModel):
     order_id: int
+    ref: str
     qty: Decimal
 
 
@@ -48,6 +49,7 @@ class PickRunRead(BaseModel):
     created_at: datetime
     finished_at: datetime | None
     order_ids: list[int]
+    order_refs: list[str]
     lines: list[PickLineRead]
     # Lines "mark all picked" couldn't move, and why.
     problems: list[str] = []

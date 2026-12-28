@@ -174,6 +174,20 @@ async def test_a_cancelled_order_leaves_a_surplus_to_put_back(session):
     assert [int(s.qty) for s in await arrivals.surplus(session)] == [3]
 
 
+async def test_an_order_goes_on_one_open_list_at_a_time(session):
+    product, *_ = await _setup(session)
+    order = await _order(session, product, 2)
+    run = await pick_runs.create(session, [order.id])
+    assert (await pick_runs.readiness(session)).excluded == {order.id: f"On pick list #{run.id}."}
+    with pytest.raises(HTTPException):
+        await pick_runs.create(session, [order.id])
+    await pick_runs.pick_all(session, run.id)
+    await pick_runs.finish(session, run.id)
+    assert (await pick_runs.readiness(session)).excluded == {order.id: "Already picked."}
+    again = await pick_runs.create(session, [order.id])
+    assert [s for _, _, s in await _lines(session, again.id)] == ["already"]
+
+
 async def test_packaging_is_picked_too(session):
     product, *_ = await _setup(session)
     box = Material(name="Small box", category=LegacyMaterialCategory.other, unit=MaterialUnit.each)

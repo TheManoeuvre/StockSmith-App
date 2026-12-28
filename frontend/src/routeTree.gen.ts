@@ -30,6 +30,7 @@ import { Route as MaterialsMaterialIdRouteImport } from './routes/materials/$mat
 import { Route as OrdersIndexRouteImport } from './routes/orders/index'
 import { Route as OrdersOrderIdRouteImport } from './routes/orders/$orderId'
 import { Route as OrdersNewRouteImport } from './routes/orders/new'
+import { Route as PickListsRunIdRouteImport } from './routes/pick-lists.$runId'
 import { Route as ProductLabelProductIdRouteImport } from './routes/product-label.$productId'
 import { Route as ProductsIndexRouteImport } from './routes/products/index'
 import { Route as ProductsProductIdRouteImport } from './routes/products/$productId'
@@ -146,6 +147,11 @@ const OrdersNewRoute = OrdersNewRouteImport.update({
   path: '/new',
   getParentRoute: () => OrdersRouteRoute,
 } as any)
+const PickListsRunIdRoute = PickListsRunIdRouteImport.update({
+  id: '/pick-lists/$runId',
+  path: '/pick-lists/$runId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProductLabelProductIdRoute = ProductLabelProductIdRouteImport.update({
   id: '/product-label/$productId',
   path: '/product-label/$productId',
@@ -215,6 +221,7 @@ export interface FileRoutesByFullPath {
   '/materials/$materialId': typeof MaterialsMaterialIdRoute
   '/orders/$orderId': typeof OrdersOrderIdRoute
   '/orders/new': typeof OrdersNewRoute
+  '/pick-lists/$runId': typeof PickListsRunIdRoute
   '/product-label/$productId': typeof ProductLabelProductIdRoute
   '/products/$productId': typeof ProductsProductIdRoute
   '/purchases/$purchaseId': typeof PurchasesPurchaseIdRoute
@@ -243,6 +250,7 @@ export interface FileRoutesByTo {
   '/materials/$materialId': typeof MaterialsMaterialIdRoute
   '/orders/$orderId': typeof OrdersOrderIdRoute
   '/orders/new': typeof OrdersNewRoute
+  '/pick-lists/$runId': typeof PickListsRunIdRoute
   '/product-label/$productId': typeof ProductLabelProductIdRoute
   '/products/$productId': typeof ProductsProductIdRoute
   '/purchases/$purchaseId': typeof PurchasesPurchaseIdRoute
@@ -277,6 +285,7 @@ export interface FileRoutesById {
   '/materials/$materialId': typeof MaterialsMaterialIdRoute
   '/orders/$orderId': typeof OrdersOrderIdRoute
   '/orders/new': typeof OrdersNewRoute
+  '/pick-lists/$runId': typeof PickListsRunIdRoute
   '/product-label/$productId': typeof ProductLabelProductIdRoute
   '/products/$productId': typeof ProductsProductIdRoute
   '/purchases/$purchaseId': typeof PurchasesPurchaseIdRoute
@@ -312,6 +321,7 @@ export interface FileRouteTypes {
     | '/materials/$materialId'
     | '/orders/$orderId'
     | '/orders/new'
+    | '/pick-lists/$runId'
     | '/product-label/$productId'
     | '/products/$productId'
     | '/purchases/$purchaseId'
@@ -340,6 +350,7 @@ export interface FileRouteTypes {
     | '/materials/$materialId'
     | '/orders/$orderId'
     | '/orders/new'
+    | '/pick-lists/$runId'
     | '/product-label/$productId'
     | '/products/$productId'
     | '/purchases/$purchaseId'
@@ -373,6 +384,7 @@ export interface FileRouteTypes {
     | '/materials/$materialId'
     | '/orders/$orderId'
     | '/orders/new'
+    | '/pick-lists/$runId'
     | '/product-label/$productId'
     | '/products/$productId'
     | '/purchases/$purchaseId'
@@ -404,6 +416,7 @@ export interface RootRouteChildren {
   TopUpsRoute: typeof TopUpsRoute
   DevBomPreviewRoute: typeof DevBomPreviewRoute
   MaterialLabelMaterialIdRoute: typeof MaterialLabelMaterialIdRoute
+  PickListsRunIdRoute: typeof PickListsRunIdRoute
   ProductLabelProductIdRoute: typeof ProductLabelProductIdRoute
   ManufacturersIndexRoute: typeof ManufacturersIndexRoute
   MaterialTypesIndexRoute: typeof MaterialTypesIndexRoute
@@ -558,6 +571,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/orders/new'
       preLoaderRoute: typeof OrdersNewRouteImport
       parentRoute: typeof OrdersRouteRoute
+    }
+    '/pick-lists/$runId': {
+      id: '/pick-lists/$runId'
+      path: '/pick-lists/$runId'
+      fullPath: '/pick-lists/$runId'
+      preLoaderRoute: typeof PickListsRunIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/product-label/$productId': {
       id: '/product-label/$productId'
@@ -723,6 +743,7 @@ const rootRouteChildren: RootRouteChildren = {
   TopUpsRoute: TopUpsRoute,
   DevBomPreviewRoute: DevBomPreviewRoute,
   MaterialLabelMaterialIdRoute: MaterialLabelMaterialIdRoute,
+  PickListsRunIdRoute: PickListsRunIdRoute,
   ProductLabelProductIdRoute: ProductLabelProductIdRoute,
   ManufacturersIndexRoute: ManufacturersIndexRoute,
   MaterialTypesIndexRoute: MaterialTypesIndexRoute,
