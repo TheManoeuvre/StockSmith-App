@@ -16,7 +16,10 @@ import {
 import { NavTip } from "../components/common/NavTip";
 import { SyncStatusIndicator } from "../components/common/SyncStatusIndicator";
 import { NotificationCenter } from "../components/common/NotificationCenter";
+import { DevEditionBanner } from "../components/common/DevEditionBanner";
 import { MaintenanceOverlay } from "../components/common/MaintenanceOverlay";
+import { PhoneShell } from "../components/phone/PhoneShell";
+import { useDevice } from "../hooks/useDevice";
 import { BusinessTypePicker } from "../components/onboarding/BusinessTypePicker";
 import { SampleWorkspaceBanner } from "../components/onboarding/SampleWorkspace";
 import { UnsavedChangesDialog } from "../components/common/UnsavedChangesDialog";
@@ -57,6 +60,8 @@ function RootShell() {
   // quantity on every page reads from. Mounted here so it is populated app-wide.
   useMaterialUnits();
   const guard = useUnsavedChangesGuard();
+  // Phones and tablets get the touch screens; the desktop app and mouse browsers the full app.
+  const touch = useDevice().kind !== "desktop";
   const navigate = useNavigate();
   // The tray's "Check for updates". Settings > About doesn't need the backend, so this works
   // even while the Reconnecting overlay is up (the overlay stands down on /settings).
@@ -80,13 +85,13 @@ function RootShell() {
   // carries its own confirmation.
   return (
     <GuardProvider guard={guard}>
-      <RootChrome />
+      {touch ? <PhoneShell /> : <RootChrome />}
       <UnsavedChangesDialog {...guard.dialogProps} />
       {/* App-wide for the same reason the guard is: a restore on the host locks out every page,
           not just Settings. */}
       <MaintenanceOverlay />
       {/* First launch only: "what do you make?". Renders nothing once chosen. */}
-      <BusinessTypePicker />
+      {!touch && <BusinessTypePicker />}
     </GuardProvider>
   );
 }
@@ -261,16 +266,18 @@ function RootChrome() {
   ];
 
   return (
-    <div className="flex h-screen overflow-hidden bg-slate-50 text-slate-900">
+    <div className="flex h-dvh overflow-hidden bg-slate-50 text-slate-900">
       {/* Collapses to an icon rail below the lg breakpoint to give the page more room; the labels
           come back as hover/focus tooltips (NavTip). The window's minWidth (820 = this 52px rail +
           the 768px slide-over) keeps the rail visible beside an open DetailPanel, and its minHeight
           (600) fits the whole menu. The aside must not scroll: that would clip NavTip and the
           notification popover, which both overflow its edge. */}
-      <aside className="flex w-[52px] flex-none flex-col border-r border-slate-200 bg-white p-1.5 pt-3.5 lg:w-[198px] lg:p-2.5 lg:pt-3.5">
+      <aside className={`${__DEV_EDITION__ ? "bg-orange-50" : "bg-white"} flex w-[52px] flex-none flex-col border-r border-slate-200 p-1.5 pt-3.5 lg:w-[198px] lg:p-2.5 lg:pt-3.5`}>
         <div className="flex items-center gap-2 px-2 pb-4 max-lg:justify-center max-lg:px-0">
           <img src={appIcon} alt="StockSmith" className="block h-[26px] w-[26px] flex-none" />
-          <div className="text-[13.5px] font-semibold tracking-tight max-lg:hidden">StockSmith</div>
+          <div className="text-[13.5px] font-semibold tracking-tight max-lg:hidden">
+            StockSmith{__DEV_EDITION__ && <span className="ml-1 text-orange-600">Dev</span>}
+          </div>
         </div>
         <nav className="flex flex-col gap-px">
           <NavButton item={dashboard} />
@@ -306,6 +313,7 @@ function RootChrome() {
         </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
+        {__DEV_EDITION__ && <DevEditionBanner />}
         <SampleWorkspaceBanner />
         <main className="flex-1 overflow-auto p-6">
           <Fragment key={currency}>

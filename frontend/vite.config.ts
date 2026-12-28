@@ -8,6 +8,10 @@ const host = process.env.TAURI_DEV_HOST;
 
 // https://vite.dev/config/
 export default defineConfig(async () => ({
+  // "StockSmith Dev" (see backend/app/edition.py). Read at build time by the shell, the backend
+  // and here, from the same variable.
+  // @ts-expect-error process is a nodejs global
+  define: { __DEV_EDITION__: JSON.stringify(process.env.STOCKSMITH_EDITION === "dev") },
   plugins: [tanstackRouter({ target: "react", autoCodeSplitting: true }), react(), tailwindcss()],
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`

@@ -36,6 +36,10 @@ class StageByFilename(BaseModel):
     filename: str
 
 
+class StageByPath(BaseModel):
+    path: str
+
+
 class StagedRestoreRead(BaseModel):
     staged: bool
     source_filename: str | None = None
@@ -117,6 +121,25 @@ async def stage_existing_backup(payload: StageByFilename) -> BackupManifestRead:
     try:
         manifest = restore.stage(archive, source_filename=payload.filename, requested_from="127.0.0.1")
     except RestoreError as exc:
+        raise _to_error(exc) from exc
+
+    await _quiesce_background_work()
+    return BackupManifestRead(**manifest.to_dict())
+
+
+@router.post("/stage-path", response_model=BackupManifestRead)
+async def stage_backup_from_path(payload: StageByPath) -> BackupManifestRead:
+    """Stage an archive from anywhere on this computer, chosen with the desktop app's file picker.
+
+    The file is only read. Safe to take a path because the whole router is host-only.
+    """
+    _refuse_in_sample()
+    archive = Path(payload.path)
+    if archive.suffix.lower() != ".zip" or not archive.is_file():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Choose a StockSmith backup (.zip) file.")
+    try:
+        manifest = restore.stage(archive, source_filename=archive.name, requested_from="127.0.0.1")
+    except (RestoreError, BackupError) as exc:
         raise _to_error(exc) from exc
 
     await _quiesce_background_work()

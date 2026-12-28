@@ -36,8 +36,23 @@ datas = [
 # file, and the packaged exe it produces simply has Pushover delivery unavailable, same
 # as an unconfigured dev .env. See app.bootstrap._load_packaged_pushover_token, which
 # reads this back out of the frozen bundle at startup.
-if os.path.exists(".env.packaging"):
+# A "StockSmith Dev" build: mark the exe so it uses its own data and contacts no stores
+# (app/edition.py), and leave out the notification token.
+dev_edition = os.environ.get("STOCKSMITH_EDITION") == "dev"
+if dev_edition:
+    os.makedirs("build", exist_ok=True)
+    with open("build/dev-edition", "w") as marker:
+        marker.write("dev")
+    datas.append(("build/dev-edition", "."))
+
+if os.path.exists(".env.packaging") and not dev_edition:
     datas.append((".env.packaging", "."))
+
+# The web UI that phones and tablets load from this backend (app/web.py). build.ps1 builds it
+# first; without it the packaged app would offer network access that shows nothing.
+if not os.path.exists("../frontend/dist/index.html"):
+    raise SystemExit("frontend/dist is missing: run `npm run build` in frontend/ first (build.ps1 does).")
+datas.append(("../frontend/dist", "web"))
 
 a = Analysis(
     ["app/__main__.py"],

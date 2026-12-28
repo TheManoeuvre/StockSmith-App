@@ -17,13 +17,16 @@ import {
   groupLabel,
   groupLines,
 } from "../../components/stockTakes/groupLines";
-import { useEditableCopy } from "../../hooks/useEditableCopy";
+import { PhoneTakeClosed } from "../../components/stockTakes/PhoneTakeClosed";
+import { CountScreen } from "../../components/stockTakes/CountScreen";
 import {
   SlideOverManagedContext,
   useCommittableDirty,
+  useDirtyRegistration,
   useDirtyRegistryApi,
   useManagedSave,
 } from "../../hooks/useDirtyRegistry";
+import { useDevice } from "../../hooks/useDevice";
 import { useSiblingNav } from "../../hooks/useSiblingNav";
 import { formatDayMonth, roundQty } from "../../lib/format";
 import { formatAmount } from "../../lib/money";
@@ -42,8 +45,8 @@ function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString();
 }
 
-function toForm(take: StockTakeDetail | undefined): CountForm | undefined {
-  if (!take) return undefined;
+function toForm(take: StockTakeDetail | undefined): CountForm {
+  if (!take) return {};
   return Object.fromEntries(
     take.lines.map((l) => [
       l.id,
@@ -71,7 +74,10 @@ function StockTakeDetailPage() {
   const { data: take } = useQuery({
     queryKey: ["stock-takes", id],
     queryFn: () => stockTakesApi.get(id),
+    // A phone may be counting this take while it is open here.
+    refetchInterval: (query) => (query.state.data?.status === "open" ? 5000 : false),
   });
+  const device = useDevice();
   const { prevId, nextId } = useSiblingNav(
     ["stock-takes"],
     id,
@@ -105,22 +111,25 @@ function StockTakeDetailPage() {
   // point of grouping it is to be able to work through one shelf at a time.
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
 
-  const seed = useMemo(() => toForm(take), [take]);
   // The order is the server's — it arrives arranged, and re-sorting here would be a second
   // opinion that could disagree with the CSV someone printed. This only finds the headings.
   const groups = useMemo(() => groupLines(take?.lines ?? []), [take?.lines]);
-  const {
-    value: counts,
-    setValue: setCounts,
-    markSaved,
-    revert: revertCounts,
-  } = useEditableCopy<CountForm>({
-    key: "count-sheet",
-    label: "Stock take counts",
-    initial: {},
-    seed,
-    seedKey: id,
-  });
+  // Only what has been typed here. Every other line follows the server, so counts made on a
+  // phone appear in this sheet and saving it cannot put old figures back over them.
+  const [edits, setEdits] = useState<{ takeId: number; counts: CountForm }>({ takeId: id, counts: {} });
+  const saved = useMemo(() => toForm(take), [take]);
+  const typedHere = edits.takeId === id ? edits.counts : {};
+  const counts: CountForm = { ...saved, ...typedHere };
+  const changedIds = Object.keys(typedHere)
+    .map(Number)
+    .filter((lineId) => typedHere[lineId] !== saved[lineId]);
+  useDirtyRegistration("count-sheet", "Stock take counts", changedIds.length > 0);
+  const revertCounts = () => setEdits({ takeId: id, counts: {} });
+  const setCount = (lineId: number, value: string) =>
+    setEdits((prev) => ({
+      takeId: id,
+      counts: { ...(prev.takeId === id ? prev.counts : {}), [lineId]: value },
+    }));
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["stock-takes", id] });
@@ -132,7 +141,7 @@ function StockTakeDetailPage() {
     mutationFn: () =>
       stockTakesApi.setLineCounts(
         id,
-        (take?.lines ?? []).map((l) => ({
+        (take?.lines ?? []).filter((l) => changedIds.includes(l.id)).map((l) => ({
           line_id: l.id,
           // "" clears the count back to "not counted" rather than storing a zero.
           counted_qty:
@@ -141,7 +150,8 @@ function StockTakeDetailPage() {
         })),
       ),
     onSuccess: (updated) => {
-      markSaved(toForm(updated));
+      queryClient.setQueryData(["stock-takes", id], updated);
+      revertCounts();
       invalidate();
     },
   });
@@ -198,6 +208,7 @@ function StockTakeDetailPage() {
   }
 
   const isOpen = take.status === "open";
+  if (device.kind !== "desktop") return isOpen ? <CountScreen take={take} device={device} /> : <PhoneTakeClosed />;
   // A closed take can still hold flagged lines. They are settled right on the sheet so a
   // just-approved take can be cleared without leaving it; the Unresolved page stays as the
   // cross-take view.
@@ -479,10 +490,7 @@ function StockTakeDetailPage() {
                                     placeholder="-"
                                     value={counts[line.id] ?? ""}
                                     onChange={(e) =>
-                                      setCounts((prev) => ({
-                                        ...prev,
-                                        [line.id]: e.target.value,
-                                      }))
+                                      setCount(line.id, e.target.value)
                                     }
                                   />
                                 </td>

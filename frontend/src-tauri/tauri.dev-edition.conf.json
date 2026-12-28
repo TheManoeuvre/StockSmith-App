@@ -1,0 +1,21 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "StockSmith Dev",
+  "mainBinaryName": "stocksmith-dev",
+  "identifier": "com.stocksmith.app.dev",
+  "app": {
+    "windows": [
+      {
+        "title": "StockSmith Dev",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 820,
+        "minHeight": 600
+      }
+    ]
+  },
+  "bundle": {
+    "icon": ["icons-dev/32x32.png", "icons-dev/128x128.png", "icons-dev/128x128@2x.png", "icons-dev/icon.ico"],
+    "createUpdaterArtifacts": false
+  }
+}

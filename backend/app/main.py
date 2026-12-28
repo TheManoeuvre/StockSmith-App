@@ -1,14 +1,17 @@
 import json
 import logging
+import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, Request, status
+from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
+from app import edition
 from app.config import settings
+from app.deps import require_host
 from app.routers import (
     assets,
     backups,
@@ -23,6 +26,7 @@ from app.routers import (
     material_types,
     material_units,
     materials,
+    network_access,
     notifications,
     onboarding,
     orders,
@@ -41,8 +45,10 @@ from app.routers import (
     variants,
     workspace,
 )
+from app.web import mount_web_ui, web_dir
 from app.services import (
     backup_scheduler,
+    isolation,
     listing_reconcile,
     maintenance,
     notification_scheduler,
@@ -51,6 +57,9 @@ from app.services import (
 )
 
 logger = logging.getLogger("stocksmith")
+
+if edition.is_dev():
+    isolation.block_outbound_hosts()
 
 
 @asynccontextmanager
@@ -62,6 +71,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await order_sync.fail_orphaned_runs()
     except Exception:
         logger.exception("Could not close sync runs left over from a previous process")
+    # Nothing runs by itself in StockSmith Dev. Each start() also checks, because cancelling a
+    # restore calls them again.
     sync_scheduler.start()
     backup_scheduler.start()
     listing_reconcile.start()
@@ -75,7 +86,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         notification_scheduler.stop()
 
 
-app = FastAPI(title="StockSmith API", lifespan=lifespan)
+# The API explorer is a developer tool; the packaged app may be reachable from the network.
+_docs = {} if not getattr(sys, "frozen", False) else {"docs_url": None, "redoc_url": None, "openapi_url": None}
+app = FastAPI(title="StockSmith API", lifespan=lifespan, **_docs)
 
 
 class CatchUnhandledExceptionsMiddleware(BaseHTTPMiddleware):
@@ -178,6 +191,7 @@ app.include_router(notifications.settings_router, prefix="/api/v1")
 app.include_router(notifications.router, prefix="/api/v1")
 app.include_router(onboarding.router, prefix="/api/v1")
 app.include_router(workspace.router, prefix="/api/v1")
+app.include_router(network_access.router, prefix="/api/v1")
 
 # Intentionally *not* under /api/v1: a client polling for the end of a restore has to reach this
 # while everything under that prefix is answering 503. See app/routers/system.py.
@@ -198,11 +212,13 @@ async def healthz() -> dict[str, str]:
     return {"status": "ok", "version": settings.app_version}
 
 
-@app.get("/bootstrap-info")
+@app.get("/bootstrap-info", dependencies=[Depends(require_host)])
 async def bootstrap_info() -> dict[str, str]:
     """One-time, unauthenticated handoff of the auto-generated connection details to the
     Tauri app's first-run flow — deliberately not behind require_auth, since the whole
     point is handing over the password before the frontend has one to authenticate with.
+    Because it is unauthenticated it only answers this computer (require_host), never another
+    device on the network.
 
     Only reachable in the packaged desktop app (app/bootstrap.py writes config.json under
     %LOCALAPPDATA%\\StockSmith\\ before this process starts serving) — plain `uv run
@@ -223,4 +239,9 @@ async def bootstrap_info() -> dict[str, str]:
     config["bootstrap_info_consumed"] = True
     path.write_text(json.dumps(config, indent=2), encoding="utf-8")
 
-    return {"backendUrl": "http://127.0.0.1:8000", "sharedPassword": config["shared_password"]}
+    return {"backendUrl": f"http://127.0.0.1:{settings.port}", "sharedPassword": config["shared_password"]}
+
+
+# Last, because it matches every address not claimed above.
+if (_web := web_dir()) is not None:
+    mount_web_ui(app, _web)

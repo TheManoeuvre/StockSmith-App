@@ -17,6 +17,7 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import edition
 from app.config import settings
 from app.db import engine
 from app.models.backup_settings import BackupSettings
@@ -199,7 +200,8 @@ async def run_backup(session: AsyncSession, *, kind: str = "manual") -> BackupFi
 
     _prune(paths.backup_dir(), config.retention_count)
 
-    if config.secondary_dir:
+    # Never from StockSmith Dev: pruning there could delete the real app's backups.
+    if config.secondary_dir and not edition.is_dev():
         try:
             secondary = Path(config.secondary_dir)
             await _copy_to_secondary(archive_path, secondary)

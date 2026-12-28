@@ -9,7 +9,7 @@ and solves it the same way.
 from datetime import datetime, timezone
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, status
 from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,6 +21,7 @@ from app.models.product import Product
 from app.models.stock_take import StockTake, StockTakeLine, StockTakeLineStatus, StockTakeStatus
 from app.models.variant import ProductVariant
 from app.schemas.abc import DueForCountItemRead
+from app.schemas.count_suggestion import CountSuggestion, LineItemInfo
 from app.schemas.stock_take import (
     FoundLine,
     ApproveResult,
@@ -38,7 +39,8 @@ from app.schemas.stock_take import (
     StockTakeScope,
     UnresolvedVariance,
 )
-from app.services import abc, stock_take_locations, stock_takes
+from app.routers.products import _get_main_image_asset_id_by_product
+from app.services import abc, count_suggestions, forecasting, placements, stock_take_locations, stock_takes
 from app.services.placement_hooks import ItemRef
 from app.services.csv_io import export_stock_take_csv, import_stock_take_csv
 
@@ -193,6 +195,9 @@ def _take_fields(take: StockTake, lines: list[StockTakeLine]) -> dict:
         "progress_status": _progress_status(take, lines),
         "line_count": len(lines),
         "counted_count": sum(1 for line in lines if line.status is StockTakeLineStatus.counted),
+        "difference_count": sum(
+            1 for line in lines if line.counted_qty is not None and line.counted_qty != line.expected_qty
+        ),
         "completed_count": sum(1 for line in lines if line.status in _COUNT_COMPLETED),
         "pending_count": sum(1 for line in lines if line.status is StockTakeLineStatus.pending),
         "conflict_count": sum(1 for line in lines if line.status is StockTakeLineStatus.conflict),
@@ -256,6 +261,14 @@ async def list_overdue(session: AsyncSession = Depends(get_db)) -> list:
     honest starting state rather than a bug.
     """
     return await abc.compute_due_for_count(session)
+
+
+@router.get("/suggestion", response_model=CountSuggestion)
+async def suggest_stock_take(
+    size: int = Query(10, ge=1, le=50), skip: int = Query(0, ge=0), session: AsyncSession = Depends(get_db)
+) -> CountSuggestion:
+    """A small take worth starting next. Writes nothing; POST the items to start it."""
+    return await count_suggestions.suggest(session, size, skip)
 
 
 @router.get("/unresolved-variances", response_model=list[UnresolvedVariance])
@@ -363,6 +376,42 @@ async def add_found_line(
     else:
         await session.commit()
     return await _read_take(session, take)
+
+
+@router.get("/{stock_take_id}/item-info", response_model=list[LineItemInfo])
+async def stock_take_item_info(stock_take_id: int, session: AsyncSession = Depends(get_db)) -> list[LineItemInfo]:
+    await stock_takes.get_take_or_404(session, stock_take_id)
+    lines = list(
+        (await session.scalars(select(StockTakeLine).where(StockTakeLine.stock_take_id == stock_take_id))).all()
+    )
+    materials, products, variants = await _name_lookups(session, lines)
+    places = await placements.summaries(session)
+    usage = {
+        f.material_id: f.consumption_rate_per_week
+        for f in await forecasting.compute_material_forecasts(session, include_all=True)
+    }
+    product_images = await _get_main_image_asset_id_by_product(session)
+    out = []
+    for line in lines:
+        material = materials.get(line.material_id)
+        owner = variants.get(line.variant_id) or products.get(line.product_id) or material
+        kept_in = line.location_label
+        place = places.get((line.material_id, line.product_id, line.variant_id))
+        if kept_in is None and place is not None and place.primary_path:
+            kept_in = " › ".join(place.primary_path)
+            if place.extra_places:
+                kept_in += f" +{place.extra_places} more"
+        out.append(
+            LineItemInfo(
+                line_id=line.id,
+                kept_in=kept_in,
+                last_counted_at=owner.last_stock_take_at if owner else None,
+                weekly_use=usage.get(line.material_id),
+                material_image_at=material.updated_at if material and material.image_path else None,
+                product_asset_id=product_images.get(line.product_id),
+            )
+        )
+    return out
 
 
 @router.get("/{stock_take_id}/export")

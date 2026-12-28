@@ -65,11 +65,16 @@ Everything the app stores lives under `%LOCALAPPDATA%\StockSmith\`:
 Back this folder up if you want to preserve your data; delete it to reset the app to a
 fresh, empty state (a new one is created automatically on the next launch).
 
+### Phone and tablet access
+
+Off by default. Settings → Connection lets another device on the same network open StockSmith in
+its browser — see [the help page](docs/help/phone-and-tablet.md).
+
 ### Known limitation: Etsy/eBay platform integrations
 
 The Etsy/eBay OAuth connection flow currently assumes the backend is reachable at a
 stable, externally-resolvable URL (it was originally designed for a Tailscale-based
-networked setup). In the packaged local-only app, the backend only listens on
+networked setup). In the packaged app, the backend by default only listens on
 `127.0.0.1`, and whether Etsy/eBay's OAuth apps accept a loopback redirect URI needs to
 be verified against each platform's actual developer-console constraints. This is tracked
 as a follow-up, not a blocker for the base desktop app — inventory, products, orders, and
@@ -136,7 +141,10 @@ artifacts for a config naming a public key without the matching private one. Set
 (the same values as the GitHub Actions secrets) — the signature it writes is unused for a
 local build, it just has to exist.
 
-A locally-built installer installs *over* any existing StockSmith and shares the same
+To build StockSmith Dev locally instead, set `STOCKSMITH_EDITION=dev` in the shell before
+`build.ps1`, and add `-- --config src-tauri/tauri.dev-edition.conf.json` to `tauri build`.
+
+A locally-built installer (without that) installs *over* any existing StockSmith and shares the same
 `%LOCALAPPDATA%\StockSmith\` data folder, so a build carrying a database migration will
 migrate real data forward — back that folder up first. It also won't have the Pushover
 app token, which is injected from a GitHub Actions secret at release-build time only;
@@ -144,9 +152,15 @@ everything else works.
 
 ## Dev builds from GitHub Actions
 
-The same installer, built by CI from any branch, for when the toolchain above isn't set up
-or isn't to hand. It needs nothing but a browser, and creates no tag and no release — the
-result is attached to the workflow run and the auto-updater never sees it.
+**StockSmith Dev**, built by CI from any branch, for when the toolchain above isn't set up or
+isn't to hand. It needs nothing but a browser, and creates no tag and no release — the result is
+attached to the workflow run.
+
+StockSmith Dev installs **beside** the real app and can run at the same time. It keeps its data
+in `%LOCALAPPDATA%\StockSmith-Dev\`, uses port 8001, has no updater, and cannot reach any store
+or send phone notifications. To try a branch on real data: **Back up now** in StockSmith, then in
+StockSmith Dev use **Settings → Backup & restore → Restore from a file** and pick that zip from
+`%LOCALAPPDATA%\StockSmith\backups`. Only the copy is changed.
 
 1. **Actions** → **Dev build** → **Run workflow**, pick a branch, run it.
 2. When it finishes, open the run and download the artifact from the **Artifacts**
@@ -159,9 +173,6 @@ Slower per build than a warm local one — the Rust cache makes repeat runs much
 than the first, but a runner still starts with no `node_modules`, no Python environment and
 a fresh checkout each time. Artifacts are kept for 30 days. Only someone with write access to this repo can start one;
 secrets aren't exposed to forks, so a fork's PR can't.
-
-The same caveats as a local build apply — it installs over your existing StockSmith and
-shares its data folder.
 
 ## Releasing a new version
 

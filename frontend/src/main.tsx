@@ -4,7 +4,10 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { createQueryClient } from "./lib/queryClient";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
+import { needsPairing } from "./lib/needsPairing";
 import { tryAutoProvisionSettings } from "./lib/tauri";
+import { DevEditionMarkers } from "./components/common/DevEditionBanner";
+import { PairingScreen } from "./components/common/PairingScreen";
 import { SplashScreen } from "./components/common/SplashScreen";
 import "./index.css";
 
@@ -60,14 +63,30 @@ function App() {
   // too — an unexpected failure here should never be the reason the whole app fails to
   // render; Settings' manual-entry fields are still the fallback.
   const [ready, setReady] = useState(false);
+  const [unpaired, setUnpaired] = useState(false);
   useEffect(() => {
-    tryAutoProvisionSettings().then(
-      () => setReady(true),
-      () => setReady(true)
-    );
+    tryAutoProvisionSettings()
+      .then(needsPairing)
+      .then(
+        (result) => {
+          setUnpaired(result);
+          setReady(true);
+        },
+        () => setReady(true)
+      );
+  }, []);
+  // Scanning a new code in a tab that is already open only changes the "#" part, which does not
+  // reload the page by itself.
+  useEffect(() => {
+    const reload = () => {
+      if (window.location.hash.startsWith("#pair=")) window.location.reload();
+    };
+    window.addEventListener("hashchange", reload);
+    return () => window.removeEventListener("hashchange", reload);
   }, []);
 
   if (!ready) return <SplashScreen />;
+  if (unpaired) return <PairingScreen />;
   return (
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
@@ -77,6 +96,7 @@ function App() {
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
+    {__DEV_EDITION__ && <DevEditionMarkers />}
     <App />
   </React.StrictMode>
 );

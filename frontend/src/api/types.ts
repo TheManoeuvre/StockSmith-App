@@ -294,6 +294,8 @@ export interface StockTake {
   progress_status: StockTakeProgressStatus;
   line_count: number;
   counted_count: number;
+  /** Lines counted as something other than expected. */
+  difference_count: number;
   /** Rows that got a count and were carried through — counted, applied, or flagged.
    * Unlike counted_count this survives approval, so a closed take's progress still reads
    * "37 / 40" rather than snapping back to zero. */
@@ -304,6 +306,44 @@ export interface StockTake {
 
 export interface StockTakeDetail extends StockTake {
   lines: StockTakeLine[];
+}
+
+export interface SuggestedItem {
+  material_id: number | null;
+  product_id: number | null;
+  variant_id: number | null;
+  name: string;
+  never_counted: boolean;
+  days_overdue: number | null;
+  on_orders: number | null;
+  weeks_of_supply: string | null;
+  next_due_at: string | null;
+}
+
+/** A small stock take worth starting next: what's due, else what's busy, else what's next. */
+export interface CountSuggestion {
+  kind: "due" | "busy" | "upcoming" | "none";
+  title: string | null;
+  location_id: number | null;
+  items: SuggestedItem[];
+  alternatives: number;
+  stats: {
+    due: number;
+    never_counted: number;
+    counted_this_week: number;
+    waiting_takes: number;
+    awaiting_approval: number;
+    still_due: number;
+  };
+}
+
+export interface LineItemInfo {
+  line_id: number;
+  kept_in: string | null;
+  last_counted_at: string | null;
+  weekly_use: string | null;
+  material_image_at: string | null;
+  product_asset_id: number | null;
 }
 
 export interface ScopeWarning {

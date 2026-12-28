@@ -2,6 +2,8 @@ import type { ItemRef } from "./locations";
 import { api, baseUrl, authHeaders, platformFetch, downloadCsv } from "./client";
 import type {
   ApproveResult,
+  CountSuggestion,
+  LineItemInfo,
   DueForCountItem,
   ScopeItem,
   ScopePreview,
@@ -32,6 +34,10 @@ export const stockTakesApi = {
 
   /** Every item the scope's filters match, with its last-counted date — for "Select items". */
   scopeItems: (scope: StockTakeScope) => api.post<ScopeItem[]>("/stock-takes/scope-items", scope),
+
+  suggestion: (size: number, skip: number) =>
+    api.get<CountSuggestion>(`/stock-takes/suggestion?size=${size}&skip=${skip}`),
+  itemInfo: (id: number) => api.get<LineItemInfo[]>(`/stock-takes/${id}/item-info`),
 
   create: (scope: StockTakeScope) => api.post<StockTakeCreated>("/stock-takes", scope),
   remove: (id: number) => api.delete<void>(`/stock-takes/${id}`),

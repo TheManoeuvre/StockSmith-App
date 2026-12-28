@@ -33,7 +33,8 @@ StockSmith can't reach that folder, it tells you.
 **Settings › Backup & restore › Restore** lists the backups StockSmith can see — both the ones on
 this computer and the ones in your "also copy to" folder.
 
-1. Choose **Restore this** next to the backup you want.
+1. Choose **Restore this** next to the backup you want, or **Restore from a file…** to pick a
+   backup zip from anywhere on this computer.
 2. Type `RESTORE` to confirm, and choose **Restore and restart**.
 
 Restoring replaces everything currently in StockSmith. A snapshot of your current data is taken
@@ -52,8 +53,8 @@ the sample data — leave it first.)
 5. Restore the most recent one.
 6. Connect your stores again in **Settings › Stores & sync**.
 
-No cloud folder? Copy the backup zip onto the new computer (a USB stick works) and put it in
-`%LOCALAPPDATA%\StockSmith\backups`, then restore it from the list.
+No cloud folder? Copy the backup zip onto the new computer (a USB stick works), then use
+**Restore from a file…**.
 
 **Stop using StockSmith on the old computer once you've moved.** Two copies both syncing the same
 stores will both reserve stock for the same orders and push competing quantities to your

@@ -15,6 +15,7 @@ import asyncio
 import logging
 from datetime import date, datetime, timezone
 
+from app import edition
 from app.db import async_session_factory
 from app.services import backup
 
@@ -97,6 +98,8 @@ async def _loop() -> None:
 
 
 def start() -> None:
+    if edition.is_dev():
+        return
     global _task
     if _task is None:
         _task = asyncio.create_task(_loop())

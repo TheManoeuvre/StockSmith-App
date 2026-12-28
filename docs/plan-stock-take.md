@@ -70,6 +70,8 @@ stand as recorded.
    change. **CSV export/import is the away-from-the-PC counting path** — print the sheet
    or fill it on a tablet, upload it back.
 
+   *Update 2026-12-27: network access is now possible — see `plan-mobile-access.md`.*
+
    Server-side draft state is still built as specified: it survives app restarts, crashes
    and updates, and it is the prerequisite if networked access ever returns.
 

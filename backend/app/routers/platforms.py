@@ -5,12 +5,14 @@ import logging
 import secrets
 import time
 from datetime import datetime, timezone
+from html import escape
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import FileResponse, HTMLResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import edition
 from app.deps import get_db, require_auth
 from app.models.listing import Listing, ListingPlatform
 from app.models.platform_connection import PlatformConnection
@@ -114,7 +116,15 @@ from app.services.variants import compute_full_sku
 
 logger = logging.getLogger("stocksmith.platforms")
 
-router = APIRouter(prefix="/platforms", tags=["platforms"])
+def _refuse_changes_in_dev(request: Request) -> None:
+    if edition.is_dev() and request.method not in ("GET", "HEAD", "OPTIONS"):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Stores can't be connected or synced in StockSmith Dev.",
+        )
+
+
+router = APIRouter(prefix="/platforms", tags=["platforms"], dependencies=[Depends(_refuse_changes_in_dev)])
 
 # Display labels for the backend-rendered OAuth callback page — the frontend has its
 # own PLATFORM_LABELS (frontend/src/lib/platforms.ts) for everything rendered through
@@ -304,6 +314,9 @@ def _map_trading_error(e: PlatformError) -> HTTPException:
 
 
 def _html(title: str, message: str) -> HTMLResponse:
+    # Escaped because `message` can carry text straight from the callback's query string, and this
+    # page shares an origin with the web UI, where a connected device keeps its password.
+    title, message = escape(title), escape(message)
     return HTMLResponse(
         f"<!doctype html><html><head><title>{title}</title></head>"
         f"<body style='font-family: sans-serif; padding: 2rem;'><h2>{title}</h2><p>{message}</p>"

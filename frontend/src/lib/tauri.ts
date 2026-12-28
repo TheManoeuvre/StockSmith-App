@@ -3,6 +3,8 @@
 // Falls back to localStorage/no-ops outside a real Tauri webview, since the plugin IPC
 // bridge (window.__TAURI_INTERNALS__) doesn't exist there and would otherwise hang forever.
 
+import { passwordFromHash } from "./pairing";
+
 const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 export interface AppSettings {
@@ -61,7 +63,10 @@ const AUTO_PROVISION_TIMEOUT_MS = 20_000;
 const AUTO_PROVISION_POLL_INTERVAL_MS = 500;
 
 export async function tryAutoProvisionSettings(): Promise<void> {
-  if (!isTauri) return;
+  if (!isTauri) {
+    await pairFromLink();
+    return;
+  }
   const existing = await getSettings();
   // Only *save* newly-provisioned settings if we don't already have a configured
   // connection (don't clobber a manually-set advanced connection) — but keep polling
@@ -73,7 +78,7 @@ export async function tryAutoProvisionSettings(): Promise<void> {
 
   while (Date.now() < deadline) {
     try {
-      const response = await tauriFetch("http://127.0.0.1:8000/bootstrap-info");
+      const response = await tauriFetch(`http://127.0.0.1:${__DEV_EDITION__ ? 8001 : 8000}/bootstrap-info`);
       if (response.ok) {
         if (needsProvisioning) {
           const { backendUrl, sharedPassword } = (await response.json()) as AppSettings;
@@ -94,6 +99,17 @@ export async function tryAutoProvisionSettings(): Promise<void> {
     }
     await new Promise((resolve) => setTimeout(resolve, AUTO_PROVISION_POLL_INTERVAL_MS));
   }
+}
+
+/**
+ * A phone or tablet opening the link from the PC's QR code: the backend is whatever served this
+ * page, and the password is in the link. Removed from the address bar once stored.
+ */
+async function pairFromLink(): Promise<void> {
+  const sharedPassword = passwordFromHash(window.location.hash);
+  if (!sharedPassword) return;
+  await saveSettings({ backendUrl: window.location.origin, sharedPassword });
+  window.history.replaceState(null, "", window.location.pathname + window.location.search);
 }
 
 export async function openExternalUrl(url: string): Promise<void> {

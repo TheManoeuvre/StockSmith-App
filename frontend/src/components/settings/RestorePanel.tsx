@@ -4,7 +4,7 @@ import type { Backup } from "../../api/backups";
 import { backupsApi } from "../../api/backups";
 import { restoreApi } from "../../api/restore";
 import { useGuard } from "../../hooks/useUnsavedChangesGuard";
-import { backendHostname, isHostDevice, restartApp } from "../../lib/tauri";
+import { backendHostname, isDesktopApp, isHostDevice, pickFile, restartApp } from "../../lib/tauri";
 import { ConfirmDialog } from "../common/ConfirmDialog";
 import { ErrorBanner } from "../common/ErrorBanner";
 import { describeContents, formatWhen } from "./backupFormatting";
@@ -28,10 +28,14 @@ export function RestorePanel() {
     enabled: isHost === true,
   });
 
-  const [selected, setSelected] = useState<Backup | null>(null);
+  // Either a listed backup or a file picked from elsewhere on this computer.
+  const [selected, setSelected] = useState<Backup | { path: string; name: string } | null>(null);
+  const fromFile = selected !== null && "path" in selected ? selected : null;
+  const listed = selected !== null && "manifest" in selected ? selected : null;
 
   const stageMutation = useMutation({
-    mutationFn: (filename: string) => restoreApi.stage(filename),
+    mutationFn: (choice: Backup | { path: string; name: string }) =>
+      "path" in choice ? restoreApi.stagePath(choice.path) : restoreApi.stage(choice.filename),
     onSuccess: () => {
       setSelected(null);
       queryClient.invalidateQueries({ queryKey: ["restore", "pending"] });
@@ -124,6 +128,15 @@ export function RestorePanel() {
           ))}
         </ul>
       )}
+      {isDesktopApp() && (
+        <button
+          type="button"
+          onClick={() => pickFile().then((picked) => picked && setSelected(picked))}
+          className="self-start rounded border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50"
+        >
+          Restore from a file…
+        </button>
+      )}
       <ErrorBanner error={stageMutation.error} />
 
       <ConfirmDialog
@@ -138,14 +151,22 @@ export function RestorePanel() {
           selected && (
             <div className="flex flex-col gap-2">
               <p>
-                This will replace everything in StockSmith with the backup from{" "}
-                <span className="font-medium">{formatWhen(selected.manifest.created_at)}</span> (
-                {describeContents(selected.manifest.counts)}).
+                This will replace everything in StockSmith with{" "}
+                {listed ? (
+                  <>
+                    the backup from <span className="font-medium">{formatWhen(listed.manifest.created_at)}</span> (
+                    {describeContents(listed.manifest.counts)}).
+                  </>
+                ) : (
+                  <>
+                    the backup file <span className="font-medium">{fromFile?.name}</span>.
+                  </>
+                )}
               </p>
               <p className="font-medium text-red-700">
                 Everything you have done since then will be permanently replaced.
               </p>
-              {!selected.manifest.includes_config && (
+              {!listed?.manifest.includes_config && (
                 <p>
                   Marketplace connections are not included in backups. You will need to reconnect Etsy
                   and eBay afterwards.
@@ -162,7 +183,7 @@ export function RestorePanel() {
           if (!selected) return;
           // The restart bypasses the window-close guard by design (it emits ExitRequested, not
           // CloseRequested), so unsaved work elsewhere has to be caught here instead.
-          guard.attempt(() => stageMutation.mutate(selected.filename));
+          guard.attempt(() => stageMutation.mutate(selected));
         }}
         onCancel={() => setSelected(null)}
       />

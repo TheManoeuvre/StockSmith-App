@@ -24,14 +24,16 @@ from pathlib import Path
 
 from cryptography.fernet import Fernet
 
+from app import edition
+
 _CONFIG_FILENAME = "config.json"
 
 
 def data_dir() -> Path:
     base = os.environ.get("LOCALAPPDATA")
     if base:
-        return Path(base) / "StockSmith"
-    return Path.home() / ".stocksmith"
+        return Path(base) / ("StockSmith-Dev" if edition.is_dev() else "StockSmith")
+    return Path.home() / (".stocksmith-dev" if edition.is_dev() else ".stocksmith")
 
 
 def config_path() -> Path:
@@ -429,6 +431,15 @@ async def _build_sample(db_path: Path) -> None:
     await engine.dispose()
 
 
+def _isolate(db_path: Path) -> None:
+    """In StockSmith Dev, cut the database loose from anything real. No-op otherwise."""
+    if not edition.is_dev():
+        return
+    from app.services.isolation import scrub_database
+
+    scrub_database(db_path)
+
+
 def run() -> Path:
     """Idempotent — safe to call on every launch. Returns the resolved data directory."""
     root = data_dir()
@@ -440,7 +451,11 @@ def run() -> Path:
     _configure_logging(root / "backend.log")
     logging.getLogger("stocksmith.bootstrap").info("Starting bootstrap (data dir: %s)", root)
 
-    _load_packaged_pushover_token()
+    if edition.is_dev():
+        # Set, not defaulted: an inherited PORT must not put Dev on the real app's port.
+        os.environ["PORT"] = "8001"
+    else:
+        _load_packaged_pushover_token()
 
     config = _load_or_create_config(config_path())
 
@@ -457,6 +472,7 @@ def run() -> Path:
     maybe_apply_staged_restore(root)
 
     _run_migrations(db_path)
+    _isolate(db_path)
     asyncio.run(_seed(db_path))
     if sample_is_new:
         logging.getLogger("stocksmith.bootstrap").info("Building the sample workspace")
@@ -472,6 +488,7 @@ def run() -> Path:
             os.environ["ASSET_ROOT"] = str(assets_path)
             os.environ[WORKSPACE_ENV] = mode
             _run_migrations(db_path)
+            _isolate(db_path)
             asyncio.run(_seed(db_path))
 
     logging.getLogger("stocksmith.bootstrap").info("Bootstrap complete")

@@ -21,7 +21,7 @@ const sources = import.meta.glob("../../../docs/help/*.md", {
 
 /** Sidebar order. Adding a page means adding its file and its slug here. */
 export const HELP_SECTIONS = [
-  { title: "Start here", pages: ["getting-started", "concepts"] },
+  { title: "Start here", pages: ["getting-started", "concepts", "phone-and-tablet"] },
   { title: "Stock", pages: ["builds-and-failures", "locations", "material-categories"] },
   { title: "Stores", pages: ["connecting-square", "connecting-etsy", "connecting-ebay"] },
   { title: "Your data", pages: ["backup-and-restore", "troubleshooting"] },

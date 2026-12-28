@@ -11,8 +11,16 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 use tauri_plugin_shell::process::CommandEvent;
 use tauri_plugin_shell::ShellExt;
 
-const BACKEND_HEALTH_URL: &str = "http://127.0.0.1:8000/healthz";
-const BACKEND_STATUS_URL: &str = "http://127.0.0.1:8000/system/status";
+/// "StockSmith Dev": installed beside the real app, with its own data folder and port. Set at
+/// build time, together with `--config tauri.dev-edition.conf.json` (see build.rs, and
+/// backend/app/edition.py for what the backend does differently).
+const DEV_EDITION: bool = cfg!(dev_edition);
+const DATA_FOLDER: &str = if DEV_EDITION { "StockSmith-Dev" } else { "StockSmith" };
+
+const BACKEND_HEALTH_URL: &str =
+    if DEV_EDITION { "http://127.0.0.1:8001/healthz" } else { "http://127.0.0.1:8000/healthz" };
+const BACKEND_STATUS_URL: &str =
+    if DEV_EDITION { "http://127.0.0.1:8001/system/status" } else { "http://127.0.0.1:8000/system/status" };
 const READY_TIMEOUT_SECS: u64 = 20;
 
 /// Passed by the autostart plugin so a boot launch doesn't put a window in front of
@@ -173,12 +181,12 @@ async fn wait_for_backend_ready(timeout_secs: u64) -> bool {
     false
 }
 
-/// A file under `%LOCALAPPDATA%\StockSmith\` — the same directory the backend resolves for
+/// A file under `%LOCALAPPDATA%\StockSmith\` (`StockSmith-Dev` for the Dev edition) — the same directory the backend resolves for
 /// itself in `app/bootstrap.py`. Everything the shell writes lives beside the backend's own
 /// files rather than in a second location, so "delete this folder to reset the app" (README)
 /// stays true.
 fn stocksmith_data_path(file_name: &str) -> Option<std::path::PathBuf> {
-    std::env::var_os("LOCALAPPDATA").map(|dir| std::path::Path::new(&dir).join("StockSmith").join(file_name))
+    std::env::var_os("LOCALAPPDATA").map(|dir| std::path::Path::new(&dir).join(DATA_FOLDER).join(file_name))
 }
 
 fn backend_log_path() -> Option<std::path::PathBuf> {
@@ -333,10 +341,11 @@ async fn spawn_sidecar_if_needed(app: &tauri::AppHandle) -> Result<(), String> {
             return Ok(());
         }
         return Err(format!(
-            "A different version of the StockSmith backend is already running on port 8000 \
+            "A different version of the StockSmith backend is already running on port {} \
              (it reports {}, this app is {}). This usually means an update could not replace \
              the backend because it was still running. Close StockSmith completely, then run \
              the installer again.",
+            if DEV_EDITION { 8001 } else { 8000 },
             reported.as_deref().unwrap_or("an older build"),
             own
         ));
@@ -355,6 +364,7 @@ async fn spawn_sidecar_if_needed(app: &tauri::AppHandle) -> Result<(), String> {
         .sidecar("stocksmith-backend")
         .map_err(|e| format!("Failed to locate backend sidecar: {e}"))?
         .env("STOCKSMITH_APP_VERSION", app.package_info().version.to_string());
+    let sidecar = if DEV_EDITION { sidecar.env("STOCKSMITH_EDITION", "dev") } else { sidecar };
     let (mut rx, child) = sidecar.spawn().map_err(|e| format!("Failed to start backend: {e}"))?;
 
     let state: State<SidecarState> = app.state();
@@ -388,7 +398,7 @@ async fn start_backend(app: tauri::AppHandle) {
     if !wait_for_backend_ready(READY_TIMEOUT_SECS).await {
         show_startup_error(
             &app,
-            "The backend did not become ready in time. Check backend.log under %LOCALAPPDATA%\\StockSmith\\.",
+            &format!("The backend did not become ready in time. Check backend.log under %LOCALAPPDATA%\\{DATA_FOLDER}\\."),
         );
     }
 
@@ -536,7 +546,7 @@ fn build_tray(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error::Error>> 
     let menu = Menu::with_items(app, &[&open, &updates, &separator, &quit])?;
 
     let mut builder = TrayIconBuilder::with_id("main")
-        .tooltip("StockSmith — syncing in the background")
+        .tooltip(if DEV_EDITION { "StockSmith Dev" } else { "StockSmith — syncing in the background" })
         .menu(&menu)
         .on_menu_event(|app, event| match event.id().as_ref() {
             "open" => show_main_window(app),
@@ -642,7 +652,7 @@ pub fn run() {
                     append_backend_log(&format!("[shell] Backend startup task failed: {error}"));
                     show_startup_error(
                         &handle,
-                        "StockSmith could not start its backend. Check backend.log under %LOCALAPPDATA%\\StockSmith\\, or use Check for updates in the tray menu - a newer version may fix this.",
+                        &format!("StockSmith could not start its backend. Check backend.log under %LOCALAPPDATA%\\{DATA_FOLDER}\\, or use Check for updates in the tray menu - a newer version may fix this."),
                     );
                 }
             });
