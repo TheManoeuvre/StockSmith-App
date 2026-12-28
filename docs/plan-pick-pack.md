@@ -43,6 +43,8 @@ The pick list can be printed or worked through on a phone (§4.6).
 | Order numbers on each row? | **Shown** (2026-12-28) | Helps sorting at the packing desk. |
 | Bundles? | **None sold** (2026-12-28) | No bundle handling. |
 | Where do personalised units wait? | **Awaiting Orders** (2026-12-28) | So they are never on the walk. |
+| How does a paper pick get recorded? | **"Mark all picked"** (2026-12-28) | Then untick anything not found. |
+| Short shelf? | **Enter how many were found** (2026-12-28) | That many move; the rest becomes a new line at the next place, or "not found". The shelf's recorded figure isn't corrected — that's a stock take. |
 
 ---
 
@@ -262,7 +264,5 @@ not layout.
 
 ## 10. Open questions
 
-1. **Short shelf:** if a place holds fewer than listed, should the picker be able to say how many
-   they found, and be sent elsewhere for the rest?
-2. **"Pick from" on the order page:** change it to match the pick list?
-3. **Etsy terms:** blocks §7 only.
+1. **"Pick from" on the order page:** change it to match the pick list?
+2. **Etsy terms:** blocks §7 only.
