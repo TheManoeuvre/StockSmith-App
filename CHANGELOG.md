@@ -14,6 +14,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **A weekly low stock digest.** One list of materials that are low with nothing on order,
+  on Fridays at 09:00. It is on by default: change the day, time or turn it off under
+  **Settings › Notifications**.
 - **StockSmith has its own icon:** stock on shelves, on the desktop app, the browser tab and your
   phone's home screen. Already added it to your home screen? Remove it and add it again to see
   the new icon.
@@ -28,6 +31,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Fewer repeated "running low" alerts.** A material now raises one at most once in 7 days,
+  and one at or below its reorder level no longer flips in and out of "low" when it has little
+  sales history. "Critically low" alerts are not held back.
 - You can now move Awaiting Orders inside another location. It still can't be renamed, archived or
   deleted, including by CSV import.
 

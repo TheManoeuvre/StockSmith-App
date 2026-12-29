@@ -22,7 +22,7 @@ from app.models.notification import (
 from app.models.order import Order, OrderLine, OrderStatus
 from app.models.product import Personalisation, Product
 from app.schemas.dashboard import OrderAwaitingInventory
-from app.services import notification_alerts, notification_summary, notifications
+from app.services import low_stock_digest, notification_alerts, notification_summary, notifications
 from app.services.forecasting import MaterialForecast
 
 
@@ -1225,3 +1225,78 @@ class _FixedDatetime:
 
     def now(self, tz=None):
         return self._now if tz is None else self._utcnow.astimezone(tz)
+
+
+def _low(status: str, *, below_floor: bool = False, on_order: int = 0, material_id: int = 1, name: str = "Insert"):
+    forecast = _forecast(material_id, status, name)
+    forecast.below_floor = below_floor
+    forecast.on_order_qty = Decimal(on_order)
+    return forecast
+
+
+def _stub(monkeypatch, module, *forecasts):
+    async def fake(_session, **_kw):
+        return list(forecasts)
+
+    monkeypatch.setattr(module, "compute_material_forecasts", fake)
+
+
+class TestLowStockRepeats:
+    async def test_warning_repeats_at_most_once_in_seven_days(self, session, monkeypatch):
+        await _set_type(session, NotificationCategory.material_forecast_warning)
+        for status in ("warning", "ok", "warning"):
+            _stub(monkeypatch, notification_alerts, _low(status))
+            await notification_alerts.check_material_forecast_alerts(session)
+        assert len(await _notification_titles(session)) == 1
+
+        for row in (await session.execute(select(Notification))).scalars():
+            row.created_at = datetime.now(timezone.utc) - timedelta(days=8)
+        await session.commit()
+        for status in ("ok", "warning"):
+            _stub(monkeypatch, notification_alerts, _low(status))
+            await notification_alerts.check_material_forecast_alerts(session)
+        assert len(await _notification_titles(session)) == 2
+
+    async def test_critical_still_alerts_inside_the_quiet_period(self, session, monkeypatch):
+        await _set_type(session, NotificationCategory.material_forecast_warning)
+        await _set_type(session, NotificationCategory.material_forecast_critical)
+        for status in ("warning", "critical"):
+            _stub(monkeypatch, notification_alerts, _low(status))
+            await notification_alerts.check_material_forecast_alerts(session)
+        assert len(await _notification_titles(session)) == 2
+
+    async def test_under_the_reorder_level_is_low_without_sales_history(self, session, monkeypatch):
+        await _set_type(session, NotificationCategory.material_forecast_warning)
+        _stub(monkeypatch, notification_alerts, _low("insufficient_data", below_floor=True))
+        await notification_alerts.check_material_forecast_alerts(session)
+        assert await _notification_titles(session) == ["Insert is running low"]
+
+
+class TestLowStockDigest:
+    async def _fire(self, session, monkeypatch, *forecasts):
+        _stub(monkeypatch, low_stock_digest, *forecasts)
+        settings = await notifications.get_notification_settings(session)
+        settings.low_stock_digest_day_of_week = datetime.now().weekday()
+        settings.low_stock_digest_hour_local = 0
+        await low_stock_digest.maybe_fire_low_stock_digest(session, settings)
+        return list((await session.execute(select(Notification))).scalars())
+
+    async def test_lists_low_materials_with_nothing_on_order_critical_first(self, session, monkeypatch):
+        rows = await self._fire(
+            session,
+            monkeypatch,
+            _low("warning", material_id=1, name="Apple"),
+            _low("critical", material_id=2, name="Zinc"),
+            _low("warning", material_id=3, name="Ordered", on_order=5),
+            _low("ok", material_id=4, name="Fine"),
+        )
+        assert [(r.title, r.body) for r in rows] == [("Weekly low stock: 2 items", "- Zinc (critical)\n- Apple")]
+
+    async def test_fires_once_and_says_nothing_when_nothing_is_low(self, session, monkeypatch):
+        assert await self._fire(session, monkeypatch, _low("ok")) == []
+        assert await self._fire(session, monkeypatch, _low("warning")) == []
+
+    def test_long_lists_are_cut_at_a_whole_line(self):
+        body = low_stock_digest._body([f"- Material number {n}" for n in range(40)])
+        assert len(body) <= 250
+        assert body.endswith("more")

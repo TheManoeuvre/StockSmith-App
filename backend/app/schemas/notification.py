@@ -49,6 +49,10 @@ class NotificationSettingsRead(BaseModel):
     stock_take_reminder_hour_local: int
     stock_take_reminder_day_of_week: int | None
 
+    low_stock_digest_enabled: bool
+    low_stock_digest_day_of_week: int
+    low_stock_digest_hour_local: int
+
     pending_order_threshold: int
     notify_made_to_order_shortfalls: bool
 
@@ -83,6 +87,11 @@ class NotificationSettingsUpdate(BaseModel):
     stock_take_reminder_frequency: SummaryFrequency = SummaryFrequency.weekly
     stock_take_reminder_hour_local: int = Field(default=9, ge=0, le=23)
     stock_take_reminder_day_of_week: int | None = Field(default=None, ge=0, le=6)
+
+    # Optional so a client that predates the digest keeps working; omitted means the default.
+    low_stock_digest_enabled: bool = True
+    low_stock_digest_day_of_week: int = Field(default=4, ge=0, le=6)
+    low_stock_digest_hour_local: int = Field(default=9, ge=0, le=23)
 
     pending_order_threshold: int = Field(ge=1)
     # Optional so a client that predates it keeps working; omitted means off.

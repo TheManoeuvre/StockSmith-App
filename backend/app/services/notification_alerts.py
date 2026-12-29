@@ -18,14 +18,14 @@ disabled, so a poll against a fully-disabled feature costs one query and nothing
 
 import logging
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.listing import ListingPlatform
-from app.models.notification import NotificationAlertState, NotificationCategory, NotificationDeliveryMode, NotificationUrgency
+from app.models.notification import Notification, NotificationAlertState, NotificationCategory, NotificationDeliveryMode, NotificationUrgency
 from app.models.order import Order, OrderStatus
 from app.models.product import Personalisation, Product
 from app.services import platform_api_usage, product_platforms
@@ -48,6 +48,10 @@ _PENDING_ORDER_THRESHOLD_KEY = "pending_order_threshold"
 _API_SOFT_LIMIT_KEY = "marketplace_api_soft_limit"
 _API_HARD_LIMIT_KEY = "marketplace_api_hard_limit"
 _SHIPPING_PROFILE_MISSING_KEY = "shipping_profile_missing"
+
+# A material raises at most one "running low" notification in this period, however often its
+# status flips. "Critically low" is not held back by it.
+_LOW_STOCK_REPEAT_AFTER = timedelta(days=7)
 
 # Items listed in a grouped order-shortfall body before it collapses into "...and N more".
 _ORDER_BODY_LINE_CAP = 6
@@ -383,6 +387,24 @@ async def raise_secondary_backup_unreachable_alert(session: AsyncSession, error:
 # --- Periodic checks -------------------------------------------------------------------
 
 
+async def _recently_alerted_low(session: AsyncSession, material_id: int) -> bool:
+    """Whether this material has had a low or critical notification within the quiet period.
+    Read from the notification log, so it survives the status recovering in between."""
+    found = await session.scalar(
+        select(Notification.id)
+        .where(
+            Notification.category.in_(
+                (NotificationCategory.material_forecast_warning, NotificationCategory.material_forecast_critical)
+            ),
+            Notification.related_entity_type == "material",
+            Notification.related_entity_id == material_id,
+            Notification.created_at >= datetime.now(timezone.utc) - _LOW_STOCK_REPEAT_AFTER,
+        )
+        .limit(1)
+    )
+    return found is not None
+
+
 async def check_material_forecast_alerts(session: AsyncSession) -> None:
     """Fires only on a material's forecast status *transitioning* into critical/warning —
     forecasting.compute_material_forecasts recomputes fresh from live data on every call and
@@ -409,8 +431,9 @@ async def check_material_forecast_alerts(session: AsyncSession) -> None:
         prior_row = previous.get(key)
         prior_status = prior_row.last_status if prior_row is not None else None
 
-        if forecast.status != prior_status:
-            if forecast.status == "critical" and critical_on:
+        status = forecast.alert_status
+        if status != prior_status:
+            if status == "critical" and critical_on:
                 await dispatch_notification(
                     session,
                     category=NotificationCategory.material_forecast_critical,
@@ -425,7 +448,7 @@ async def check_material_forecast_alerts(session: AsyncSession) -> None:
                     related_entity_type="material",
                     related_entity_id=forecast.material_id,
                 )
-            elif forecast.status == "warning" and warning_on:
+            elif status == "warning" and warning_on and not await _recently_alerted_low(session, forecast.material_id):
                 await dispatch_notification(
                     session,
                     category=NotificationCategory.material_forecast_warning,
@@ -440,7 +463,7 @@ async def check_material_forecast_alerts(session: AsyncSession) -> None:
                     related_entity_type="material",
                     related_entity_id=forecast.material_id,
                 )
-            elif forecast.status not in ("critical", "warning") and prior_status in ("critical", "warning"):
+            elif status not in ("critical", "warning") and prior_status in ("critical", "warning"):
                 # Back to healthy — any unread alert raised while this material was low no
                 # longer reflects reality, so mark it read rather than leaving it for a
                 # human to dismiss by hand.
@@ -456,7 +479,7 @@ async def check_material_forecast_alerts(session: AsyncSession) -> None:
                     related_entity_type="material",
                     related_entity_id=forecast.material_id,
                 )
-            await _set_alert_state(session, _MATERIAL_FORECAST_KEY, key, forecast.status)
+            await _set_alert_state(session, _MATERIAL_FORECAST_KEY, key, status)
 
     # Materials no longer forecast at all (deactivated, deleted) — drop their remembered
     # status so a reactivated material starts from a clean slate rather than an alert

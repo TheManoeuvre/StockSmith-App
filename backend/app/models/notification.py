@@ -69,6 +69,9 @@ class NotificationCategory(str, enum.Enum):
     # per-type alert: it is configured by the stock_take_reminder_* columns and never fires
     # when nothing is due.
     stock_take_due = "stock_take_due"
+    # The weekly "still low, nothing on order" round-up, configured by the low_stock_digest_*
+    # columns (see services/low_stock_digest.py).
+    low_stock_digest = "low_stock_digest"
     # At most one a day: "N items need topping up" (see services/top_ups.check_reminder).
     top_ups_due = "top_ups_due"
 
@@ -247,6 +250,12 @@ class NotificationSettings(Base):
 
     # Threshold for the "pending order count over threshold" alert — kept configurable
     # rather than hard-coded so a shop's normal backlog size doesn't spam this forever.
+    low_stock_digest_enabled: Mapped[bool] = mapped_column(nullable=False, default=True, server_default=sa.true())
+    # Monday=0 .. Sunday=6; Friday by default.
+    low_stock_digest_day_of_week: Mapped[int] = mapped_column(Integer, nullable=False, default=4, server_default="4")
+    low_stock_digest_hour_local: Mapped[int] = mapped_column(Integer, nullable=False, default=9, server_default="9")
+    low_stock_digest_last_fired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
     pending_order_threshold: Mapped[int] = mapped_column(Integer, nullable=False, default=20)
 
     # Made-to-order products hold no finished stock by design, so an order for one is always
