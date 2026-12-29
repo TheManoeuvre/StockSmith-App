@@ -124,7 +124,7 @@ Items placed in **several** places work like this:
 After you receive a purchase (one delivery, or **Receive all** on the Purchases list) or record a
 build, StockSmith asks where items went if they're kept in several places, or have no place yet. It
 suggests the amount that just arrived, with the primary place filled in where there is one. A
-delivery received on a phone isn't asked about: it shows as Unassigned until you put it away. **Not
+phone or tablet asks too, straight after you [confirm a delivery](phone-and-tablet.md#put-it-away). **Not
 now** leaves it Unassigned. For an item with no place you can tick **Don't ask about this again**;
 its **Stored in** section then offers **Ask again**, and placing it switches asking back on.
 

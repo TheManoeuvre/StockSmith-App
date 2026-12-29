@@ -84,6 +84,13 @@ number or tracking number. Add new purchases and tracking numbers on the compute
    coming** (the line is closed).
 5. Tap **Review delivery**, check it, then tap **Confirm delivery**. Nothing changes until then.
 
+### Put it away
+
+If StockSmith needs to know where something went, it asks straight after you confirm. The places
+are filled in as on the computer (see [Putting away new stock](locations.md#putting-away-new-stock)).
+Change any place or amount, then tap **Put away**. **Not now** leaves it Unassigned, to put away
+later on the computer. Items that are kept in one place update themselves.
+
 There are no costs to enter: each delivery takes its share of the order's cost. Do these on the
 computer instead:
 
@@ -91,7 +98,7 @@ computer instead:
 - **Charged in full but sent short:** receive it there and close the line with the cost carried
   onto what arrived. Or choose **Still coming** on the phone and close it on the computer later.
 - **Undo a delivery** or reopen a closed line.
-- **Put stock away**, if you keep a material in several places. See [Locations](locations.md).
+- **Put stock away later**, if you tapped **Not now**.
 
 ## Suggested stock takes
 
