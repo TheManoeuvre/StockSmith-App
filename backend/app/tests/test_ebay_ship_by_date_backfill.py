@@ -43,15 +43,15 @@ async def test_fetch_order_returns_body_on_200():
 
     async def fake_authed_request(session, connection, method, url, **kwargs):
         seen["method"], seen["url"] = method, url
-        return SimpleNamespace(status_code=200, json=lambda: {"orderId": "25-15130-35706", "lineItems": []})
+        return SimpleNamespace(status_code=200, json=lambda: {"orderId": "00-00000-00004", "lineItems": []})
 
     adapter._authed_request = fake_authed_request
 
-    result = await adapter.fetch_order(None, SimpleNamespace(), "25-15130-35706")
+    result = await adapter.fetch_order(None, SimpleNamespace(), "00-00000-00004")
 
-    assert result == {"orderId": "25-15130-35706", "lineItems": []}
+    assert result == {"orderId": "00-00000-00004", "lineItems": []}
     assert seen["method"] == "GET"
-    assert seen["url"].endswith("/sell/fulfillment/v1/order/25-15130-35706")
+    assert seen["url"].endswith("/sell/fulfillment/v1/order/00-00000-00004")
 
 
 async def test_fetch_order_returns_none_on_failure_rather_than_raising():

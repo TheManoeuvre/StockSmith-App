@@ -56,7 +56,7 @@ def test_get_signature_base_is_exact():
     key, private = _keypair()
 
     headers = build_signature_headers(
-        key, "GET", f"{_FINANCES_URL}?filter=orderId:{{26-14962-77224}}", created=1754480000
+        key, "GET", f"{_FINANCES_URL}?filter=orderId:{{00-00000-00002}}", created=1754480000
     )
 
     params = '("x-ebay-signature-key" "@method" "@path" "@authority");created=1754480000'
@@ -210,7 +210,7 @@ async def test_finances_call_carries_the_signature_headers(recording, monkeypatc
     key, _private = _keypair()
     adapter = _adapter(monkeypatch, key)
 
-    await adapter._fetch_transactions(None, _Connection(), "26-14962-77224")
+    await adapter._fetch_transactions(None, _Connection(), "00-00000-00002")
 
     request = recording.sent[-1]
     assert request.headers["x-ebay-signature-key"] == _JWE
@@ -224,7 +224,7 @@ async def test_missing_signing_key_degrades_instead_of_failing_the_sync(recordin
     cosmetic as far as inventory is concerned."""
     adapter = _adapter(monkeypatch, signing_key=None)
 
-    result = await adapter._fetch_transactions(None, _Connection(), "26-14962-77224")
+    result = await adapter._fetch_transactions(None, _Connection(), "00-00000-00002")
 
     assert result == (None, None, None, [], None)
     assert "Settings > Integrations" in caplog.text
@@ -243,7 +243,7 @@ def test_signing_key_missing_raises_from_the_transport_itself():
 
 
 def _sale(**overrides) -> dict:
-    """eBay's real SALE transaction for order 26-14962-77224, trimmed of buyer identity.
+    """eBay's real SALE transaction for order 00-00000-00002, trimmed of buyer identity.
 
     Captured live rather than invented, because two of its properties are the whole point
     and neither is guessable from the field names:
@@ -259,8 +259,8 @@ def _sale(**overrides) -> dict:
     transaction covered by test_non_sale_transactions_are_ignored.
     """
     sale = {
-        "transactionId": "26-14962-77224",
-        "orderId": "26-14962-77224",
+        "transactionId": "00-00000-00002",
+        "orderId": "00-00000-00002",
         "transactionType": "SALE",
         "transactionStatus": "FUNDS_AVAILABLE_FOR_PAYOUT",
         "bookingEntry": "CREDIT",
@@ -289,7 +289,7 @@ async def test_fees_come_from_total_fee_amount(recording, monkeypatch):
     key, _private = _keypair()
     adapter = _adapter(monkeypatch, key)
 
-    fees, net, status, _labels, _refunded = await adapter._fetch_transactions(None, _Connection(), "26-14962-77224")
+    fees, net, status, _labels, _refunded = await adapter._fetch_transactions(None, _Connection(), "00-00000-00002")
 
     assert fees == "3.45"
     # Taken from `amount` as-is. Subtracting the fee from it again would give 11.69 —
@@ -305,7 +305,7 @@ async def test_a_regression_to_the_fee_basis_would_be_caught(recording, monkeypa
     key, _private = _keypair()
     adapter = _adapter(monkeypatch, key)
 
-    fees, _net, _status, _labels, _refunded = await adapter._fetch_transactions(None, _Connection(), "26-14962-77224")
+    fees, _net, _status, _labels, _refunded = await adapter._fetch_transactions(None, _Connection(), "00-00000-00002")
 
     assert fees != "18.59"
 
@@ -319,7 +319,7 @@ async def test_fees_fall_back_to_the_per_line_breakdown(recording, monkeypatch):
     key, _private = _keypair()
     adapter = _adapter(monkeypatch, key)
 
-    fees, net, _status, _labels, _refunded = await adapter._fetch_transactions(None, _Connection(), "26-14962-77224")
+    fees, net, _status, _labels, _refunded = await adapter._fetch_transactions(None, _Connection(), "00-00000-00002")
 
     assert fees == "3.45"
     assert net == "15.14"
@@ -336,7 +336,7 @@ async def test_non_sale_transactions_are_ignored(recording, monkeypatch):
             "transactions": [
                 {
                     "transactionId": "05-15000-27049",
-                    "orderId": "26-14962-77224",
+                    "orderId": "00-00000-00002",
                     "transactionType": "SHIPPING_LABEL",
                     "amount": {"value": "3.65", "currency": "GBP"},
                     "bookingEntry": "DEBIT",
@@ -350,7 +350,7 @@ async def test_non_sale_transactions_are_ignored(recording, monkeypatch):
     key, _private = _keypair()
     adapter = _adapter(monkeypatch, key)
 
-    fees, net, _status, labels, _refunded = await adapter._fetch_transactions(None, _Connection(), "26-14962-77224")
+    fees, net, _status, labels, _refunded = await adapter._fetch_transactions(None, _Connection(), "00-00000-00002")
 
     assert fees == "3.45"
     assert net == "15.14"
@@ -371,7 +371,7 @@ async def test_label_credits_are_skipped_not_netted(recording, monkeypatch, capl
             "transactions": [
                 {
                     "transactionId": "05-15000-27049",
-                    "orderId": "26-14962-77224",
+                    "orderId": "00-00000-00002",
                     "transactionType": "SHIPPING_LABEL",
                     "amount": {"value": "3.65", "currency": "GBP"},
                     "bookingEntry": "DEBIT",
@@ -379,7 +379,7 @@ async def test_label_credits_are_skipped_not_netted(recording, monkeypatch, capl
                 },
                 {
                     "transactionId": "05-15000-27050",
-                    "orderId": "26-14962-77224",
+                    "orderId": "00-00000-00002",
                     "transactionType": "SHIPPING_LABEL",
                     "amount": {"value": "3.65", "currency": "GBP"},
                     "bookingEntry": "CREDIT",
@@ -387,7 +387,7 @@ async def test_label_credits_are_skipped_not_netted(recording, monkeypatch, capl
                 },
                 {
                     "transactionId": "05-15000-27051",
-                    "orderId": "26-14962-77224",
+                    "orderId": "00-00000-00002",
                     "transactionType": "SHIPPING_LABEL",
                     "amount": {"value": "4.10", "currency": "GBP"},
                     "bookingEntry": "DEBIT",
@@ -401,7 +401,7 @@ async def test_label_credits_are_skipped_not_netted(recording, monkeypatch, capl
     adapter = _adapter(monkeypatch, key)
     caplog.set_level(logging.INFO, logger="stocksmith.ebay")
 
-    _fees, _net, _status, labels, _refunded = await adapter._fetch_transactions(None, _Connection(), "26-14962-77224")
+    _fees, _net, _status, labels, _refunded = await adapter._fetch_transactions(None, _Connection(), "00-00000-00002")
 
     assert [(c.external_id, c.amount) for c in labels] == [("05-15000-27049", "3.65"), ("05-15000-27051", "4.10")]
     assert labels[0].posted_at is not None and labels[0].posted_at < labels[1].posted_at
@@ -409,7 +409,7 @@ async def test_label_credits_are_skipped_not_netted(recording, monkeypatch, capl
 
 
 async def test_bulk_label_purchase_is_kept_without_an_amount(recording, monkeypatch, caplog):
-    """Live shape from order 04-15163-59902: six labels bought in one go came back as a
+    """Live shape from order 00-00000-00001: six labels bought in one go came back as a
     single £21.90 SHIPPING_LABEL with no orderId (buyer "EBAY"), returned by the orderId
     filter regardless. It's still label #1 for this order — a later per-order label is a
     resend — but its cost is the whole batch's, so amount is None and the description
@@ -419,8 +419,8 @@ async def test_bulk_label_purchase_is_kept_without_an_amount(recording, monkeypa
         json={
             "transactions": [
                 {
-                    "transactionId": "08-15173-14901",
-                    "orderId": "04-15163-59902",
+                    "transactionId": "00-00000-00005",
+                    "orderId": "00-00000-00001",
                     "transactionType": "SHIPPING_LABEL",
                     "amount": {"value": "3.65", "currency": "GBP"},
                     "bookingEntry": "DEBIT",
@@ -428,7 +428,7 @@ async def test_bulk_label_purchase_is_kept_without_an_amount(recording, monkeypa
                     "transactionMemo": "Shipping label purchased",
                 },
                 {
-                    "transactionId": "09-15158-06992",
+                    "transactionId": "00-00000-00003",
                     "payoutId": "7729949946",
                     "buyer": {"username": "EBAY"},
                     "transactionType": "SHIPPING_LABEL",
@@ -445,11 +445,11 @@ async def test_bulk_label_purchase_is_kept_without_an_amount(recording, monkeypa
     adapter = _adapter(monkeypatch, key)
     caplog.set_level(logging.INFO, logger="stocksmith.ebay")
 
-    _fees, _net, _status, labels, _refunded = await adapter._fetch_transactions(None, _Connection(), "04-15163-59902")
+    _fees, _net, _status, labels, _refunded = await adapter._fetch_transactions(None, _Connection(), "00-00000-00001")
 
     assert [(c.external_id, c.amount, c.currency) for c in labels] == [
-        ("09-15158-06992", None, "GBP"),
-        ("08-15173-14901", "3.65", "GBP"),
+        ("00-00000-00003", None, "GBP"),
+        ("00-00000-00005", "3.65", "GBP"),
     ]
     assert labels[0].description is not None and "21.90 GBP" in labels[0].description
     assert "bulk purchase" in caplog.text
@@ -464,13 +464,13 @@ async def test_non_200_is_logged_rather_than_swallowed(recording, monkeypatch, c
     key, _private = _keypair()
     adapter = _adapter(monkeypatch, key)
 
-    result = await adapter._fetch_transactions(None, _Connection(), "26-14962-77224")
+    result = await adapter._fetch_transactions(None, _Connection(), "00-00000-00002")
 
     assert result == (None, None, None, [], None)
     assert "215001" in caplog.text
 
 
-def _refund(amount: str, order_id: str = "26-14962-77224", **overrides) -> dict:
+def _refund(amount: str, order_id: str = "00-00000-00002", **overrides) -> dict:
     refund = {
         "transactionId": "REFUND-1",
         "transactionType": "REFUND",
@@ -487,7 +487,7 @@ async def test_partial_refund_is_read_from_the_refund_transaction(recording, mon
     key, _private = _keypair()
     adapter = _adapter(monkeypatch, key)
 
-    *_rest, refunded = await adapter._fetch_transactions(None, _Connection(), "26-14962-77224")
+    *_rest, refunded = await adapter._fetch_transactions(None, _Connection(), "00-00000-00002")
 
     assert refunded == "4.50"
 
@@ -503,7 +503,7 @@ async def test_several_refunds_are_summed_and_other_orders_refunds_ignored(recor
     key, _private = _keypair()
     adapter = _adapter(monkeypatch, key)
 
-    *_rest, refunded = await adapter._fetch_transactions(None, _Connection(), "26-14962-77224")
+    *_rest, refunded = await adapter._fetch_transactions(None, _Connection(), "00-00000-00002")
 
     assert refunded == "3.25"
 
@@ -513,7 +513,7 @@ async def test_never_refunded_order_reports_none_not_zero(recording, monkeypatch
     key, _private = _keypair()
     adapter = _adapter(monkeypatch, key)
 
-    *_rest, refunded = await adapter._fetch_transactions(None, _Connection(), "26-14962-77224")
+    *_rest, refunded = await adapter._fetch_transactions(None, _Connection(), "00-00000-00002")
 
     assert refunded is None
 
@@ -524,7 +524,7 @@ def test_refund_larger_than_the_buyer_paid_is_flagged(caplog):
 
     now = datetime.now(timezone.utc)
     external = ExternalOrder(
-        external_order_id="26-14962-77224",
+        external_order_id="00-00000-00002",
         buyer_name=None,
         buyer_note=None,
         placed_at=now,

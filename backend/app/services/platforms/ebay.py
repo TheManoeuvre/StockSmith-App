@@ -1100,7 +1100,7 @@ class EbayAdapter:
             )
 
         # `amount` on a SALE is ALREADY net of fees — it is the CREDIT eBay books to the
-        # seller, not the gross the buyer paid. Confirmed live on order 26-14962-77224:
+        # seller, not the gross the buyer paid. Confirmed live on order 00-00000-00002:
         # amount 15.14, totalFeeBasisAmount (the gross) 18.59, totalFeeAmount 3.45, and
         # 18.59 - 3.45 = 15.14 exactly. Subtracting the fees from it again — as this did —
         # would have reported 11.69 against a real credit of 15.14, understating the net
@@ -1149,8 +1149,8 @@ class EbayAdapter:
         A label bought through Seller Hub's bulk "buy labels" flow is booked as ONE
         transaction for the whole batch: its amount is the batch total, it has no orderId
         (buyer.username is literally "EBAY"), yet the orderId filter still returns it for
-        every order in the batch. Confirmed live on 09-15158-06992 — six £3.65 labels came
-        back as a single £21.90 DEBIT against order 04-15163-59902, and Seller Hub's own
+        every order in the batch. Confirmed live on 00-00000-00003 — six £3.65 labels came
+        back as a single £21.90 DEBIT against order 00-00000-00001, and Seller Hub's own
         per-label breakdown is nowhere in the Finances API. Storing the batch total as
         that order's postage overstated its cost six-fold, so a label whose orderId isn't
         the order being fetched is returned with amount=None: it still marks a label

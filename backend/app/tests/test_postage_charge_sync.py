@@ -205,7 +205,7 @@ async def test_a_parcel_recorded_by_hand_gets_the_label_instead_of_a_new_parcel(
 
 
 async def test_bulk_label_keeps_the_estimate_but_still_counts_as_label_one(session, connection, use_adapter, pushes):
-    """Order 04-15163-59902 live: the original label was bought in a batch of six, so eBay
+    """Order 00-00000-00001 live: the original label was bought in a batch of six, so eBay
     reports it with the batch total and no per-order amount (ExternalPostageCharge.amount
     None). Profit must stay on the £3.65 profile estimate rather than charge £21.90, and
     the later £3.65 label must still be a resend — not promoted to the original."""
@@ -282,7 +282,7 @@ async def test_resync_clears_a_stored_amount_the_marketplace_now_calls_bulk(sess
 
 
 async def test_a_label_already_on_another_order_is_skipped_not_duplicated(session, connection, use_adapter, pushes):
-    """Live failure on 09-15158-06992: eBay returns a bulk purchase's single transaction for
+    """Live failure on 00-00000-00003: eBay returns a bulk purchase's single transaction for
     every order in the batch, so two orders report the same transactionId. The unique key
     is (platform, external_id), so the second order must skip it — not blow up the sync."""
     await _product(session)
