@@ -455,8 +455,8 @@ mode on the print screen.
 
 **Not built, deliberately.** *Taking from* on a build or scrap (a build consumes many materials, so
 a per-material choice is heavy; builds take from the primary first).
-A pick list sorted by location (the order page shows the location per line, but lines stay in
-their natural order so substitutions keep their grouping).
+The location-sorted pick list left out here was built later (`plan-pick-pack.md`); the order page
+still keeps lines in their natural order so substitutions stay grouped.
 
 **Added 2026-11-26.** The same chooser opens after **Receive all / Receive rest** on the Purchases
 list and after a build that made at least one unit. It suggests what just arrived (never more than is

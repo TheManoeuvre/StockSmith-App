@@ -10,6 +10,7 @@ from app.models.product import Product
 from app.models.purchase import Purchase
 from app.models.variant import ProductVariant
 from app.seed import ensure_seed_data
+from app.services import pick_runs
 from app.services.buildability import compute_dashboard_summary
 from app.services.sample_data import build_sample
 
@@ -29,7 +30,7 @@ async def test_builds_a_believable_candle_shop(session, pushes):
     assert await _count(session, Material) == 13
     assert await _count(session, Product) == 3
     assert await _count(session, ProductVariant) == 4
-    assert await _count(session, Order) == 23
+    assert await _count(session, Order) == 25
     assert await _count(session, Order, Order.shipped_at.is_not(None)) >= 15
     assert await _count(session, Purchase, Purchase.received_at.is_(None)) == 1
 
@@ -40,6 +41,15 @@ async def test_builds_a_believable_candle_shop(session, pushes):
     # The newest order wants more large sea-salt candles than exist: something to build.
     summary = await compute_dashboard_summary(session)
     assert summary.orders_awaiting_inventory
+
+
+async def test_the_sample_has_orders_ready_to_pick(session, pushes):
+    await ensure_seed_data(session)
+    await build_sample(session)
+    ready = (await pick_runs.readiness(session)).ready
+    assert len(ready) >= 2
+    run = await pick_runs.create(session, ready)
+    assert any(l["location_id"] for l in (await pick_runs.read(session, run.id))["lines"])
 
 
 async def test_the_sample_has_a_storage_layout_that_followed_its_builds_and_orders(session, pushes):

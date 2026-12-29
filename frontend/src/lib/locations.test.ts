@@ -30,6 +30,13 @@ function sample() {
   return { rows: [workshop, wax, oils, bin10, bin2, bin1, loft, shed], workshop, wax, oils, bin1, bin2, bin10, loft, shed };
 }
 
+describe("walk order", () => {
+  it("puts hand-placed locations first, then the rest by name", () => {
+    const rows = [loc("Attic", null), loc("Loft", null, { position: 2 }), loc("Office", null, { position: 1 })];
+    expect(buildTree(rows, false).map((n) => n.row.name)).toEqual(["Office", "Loft", "Attic"]);
+  });
+});
+
 describe("compareNames", () => {
   it("sorts numbers inside names naturally", () => {
     expect(["Box10", "Box2", "Box1"].sort(compareNames)).toEqual(["Box1", "Box2", "Box10"]);

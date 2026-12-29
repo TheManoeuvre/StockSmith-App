@@ -320,6 +320,9 @@ async def build_sample(session: AsyncSession) -> None:
             second = catalogue[(i + 2) % len(catalogue)]
             lines.append((*second, 1))
         plan.append((days_ago, lines, days_ago > 3))
+    # Waiting and fully in stock, so there is something to make a pick list from.
+    plan.append((3, [(candle.id, variants["Fig & cassis / 20cl"], "18.00", 2), (tin.id, None, "9.00", 1)], False))
+    plan.append((2, [(melt.id, None, "6.00", 3)], False))
     plan.append((1, [(candle.id, variants["Sea salt & sage / 30cl"], "26.00", 3)], False))
 
     for n, (days_ago, lines, shipped) in enumerate(plan):

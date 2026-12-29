@@ -63,7 +63,7 @@ def test_entering_and_leaving_the_sample(tmp_path):
 
     # A second start in the sample reuses it rather than building another.
     _start(tmp_path)
-    assert _count(sample_db, "orders") == 23
+    assert _count(sample_db, "orders") == 25
 
     # Leaving opens the real database and deletes the sample.
     assert _start(tmp_path, "bootstrap.request_workspace('real')").endswith("StockSmith/data/stocksmith.db")

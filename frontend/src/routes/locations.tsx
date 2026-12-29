@@ -24,7 +24,8 @@ import { Th } from "../components/common/ListTable";
 import { HelpLink } from "../components/help/HelpLink";
 import { displayQty, qtyWithUnit } from "../lib/format";
 import { PAGE_HELP } from "../lib/help";
-import { compareNames, type TreeFilter } from "../lib/locations";
+import { compareLocations, type TreeFilter } from "../lib/locations";
+import { ReorderLocations } from "../components/locations/ReorderLocations";
 
 /**
  * Locations (docs/plan-locations.md §8): the tree on the left, the selected location on the
@@ -67,6 +68,7 @@ function LocationsPage() {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<TreeFilter>("all");
   const [showArchived, setShowArchived] = useState(false);
+  const [reordering, setReordering] = useState(false);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [introDismissed, setIntroDismissed] = useState(readIntroDismissed);
   const [scan, setScan] = useState("");
@@ -83,7 +85,7 @@ function LocationsPage() {
 
   // Land on something: the first top-level location, so the page is never an empty right pane.
   const firstId = useMemo(
-    () => [...live].filter((r) => r.parent_id == null).sort((a, b) => compareNames(a.name, b.name))[0]?.id ?? null,
+    () => [...live].filter((r) => r.parent_id == null).sort(compareLocations)[0]?.id ?? null,
     [live],
   );
   const selectedId = loc != null && rows.some((r) => r.id === loc) ? loc : firstId;
@@ -207,47 +209,69 @@ function LocationsPage() {
           )}
           <div className="flex min-h-0 flex-1 gap-4">
             <section className="flex w-[330px] flex-none flex-col rounded-lg bg-white shadow-sm">
-              <div className="flex gap-2 p-2.5">
-                <input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search locations"
-                  aria-label="Search locations"
-                  className="min-w-0 flex-1 rounded border border-slate-300 px-2 py-1 text-sm"
+              {reordering ? (
+                <div className="min-h-0 flex-1 overflow-y-auto p-2">
+                  <div className="mb-2 flex items-center justify-between">
+                    <h2 className="px-1 text-sm font-semibold">Walk order</h2>
+                    <button
+                      onClick={() => setReordering(false)}
+                      className="rounded-md bg-slate-900 px-3 py-1.5 text-sm text-white"
+                    >
+                      Done
+                    </button>
+                  </div>
+                  <ReorderLocations rows={rows} />
+                </div>
+              ) : (
+                <>
+                <div className="flex gap-2 p-2.5">
+                  <input
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Search locations"
+                    aria-label="Search locations"
+                    className="min-w-0 flex-1 rounded border border-slate-300 px-2 py-1 text-sm"
+                  />
+                  <button
+                    onClick={() => setDialog({ kind: "add", parentId: selectedId })}
+                    className="flex-none rounded-md bg-slate-900 px-3 py-1.5 text-sm text-white"
+                  >
+                    Add location
+                  </button>
+                </div>
+                <FilterTabs
+                  tabs={[
+                    { id: "all", label: "All", count: tree?.total_locations ?? 0 },
+                    { id: "attention", label: "Attention", count: tree?.attention_locations ?? 0 },
+                    { id: "empty", label: "Empty", count: tree?.empty_locations ?? 0 },
+                  ]}
+                  active={filter}
+                  onChange={(id) => setFilter(id as TreeFilter)}
                 />
-                <button
-                  onClick={() => setDialog({ kind: "add", parentId: selectedId })}
-                  className="flex-none rounded-md bg-slate-900 px-3 py-1.5 text-sm text-white"
-                >
-                  Add location
-                </button>
-              </div>
-              <FilterTabs
-                tabs={[
-                  { id: "all", label: "All", count: tree?.total_locations ?? 0 },
-                  { id: "attention", label: "Attention", count: tree?.attention_locations ?? 0 },
-                  { id: "empty", label: "Empty", count: tree?.empty_locations ?? 0 },
-                ]}
-                active={filter}
-                onChange={(id) => setFilter(id as TreeFilter)}
-              />
-              <div className="min-h-0 flex-1 overflow-y-auto p-2">
-                <LocationTree
-                  rows={rows}
-                  selectedId={selectedId}
-                  onSelect={select}
-                  query={query}
-                  filter={filter}
-                  showArchived={showArchived}
-                  multiSelected={multi}
-                  onToggleMulti={toggleMulti}
-                />
-              </div>
+                <div className="min-h-0 flex-1 overflow-y-auto p-2">
+                  <LocationTree
+                    rows={rows}
+                    selectedId={selectedId}
+                    onSelect={select}
+                    query={query}
+                    filter={filter}
+                    showArchived={showArchived}
+                    multiSelected={multi}
+                    onToggleMulti={toggleMulti}
+                  />
+                </div>
+                </>
+              )}
               <div className="flex items-center justify-between gap-2 border-t border-slate-200 px-3 py-2 text-xs text-slate-500">
                 <span>
                   {tree?.total_locations} location{tree?.total_locations === 1 ? "" : "s"}
                   {tree && tree.attention_locations > 0 && ` · ${tree.attention_locations} need attention`}
                 </span>
+                {!reordering && live.length > 1 && (
+                  <button onClick={() => setReordering(true)} className="text-blue-700 hover:underline">
+                    Reorder
+                  </button>
+                )}
                 {rows.some((r) => r.archived) && (
                   <label className="flex items-center gap-1.5">
                     <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
@@ -653,7 +677,7 @@ function ActionButton({ onClick, children }: { onClick: () => void; children: st
 }
 
 function ChildrenTable({ children, onOpen }: { children: LocationRow[]; onOpen: (id: number) => void }) {
-  const sorted = [...children].sort((a, b) => compareNames(a.name, b.name));
+  const sorted = [...children].sort(compareLocations);
   return (
     <div className="overflow-hidden rounded-lg bg-white shadow-sm">
       <table className="w-full border-collapse text-left text-[12.5px]">

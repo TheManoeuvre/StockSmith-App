@@ -3,7 +3,8 @@
 You can open StockSmith in the browser on a phone or tablet while it keeps running on your
 computer. Your data stays on the computer.
 
-Phones and tablets show a simple home screen with only the jobs designed for touch: [counting stock](#count-stock-on-your-phone) and
+Phones and tablets show a simple home screen with only the jobs designed for touch:
+[picking orders](picking.md), [counting stock](#count-stock-on-your-phone) and
 [checking what to reorder](#check-what-to-reorder). The full app stays on your computer (and in a browser
 you use with a mouse).
 

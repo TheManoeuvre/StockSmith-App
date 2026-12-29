@@ -17,6 +17,13 @@ export function compareNames(a: string, b: string): number {
   return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
 }
 
+/** Walk order among siblings: hand-placed first, then the rest by name. */
+export function compareLocations(a: LocationRow, b: LocationRow): number {
+  const pa = a.position ?? Number.MAX_SAFE_INTEGER;
+  const pb = b.position ?? Number.MAX_SAFE_INTEGER;
+  return pa - pb || compareNames(a.name, b.name);
+}
+
 export interface TreeNode {
   row: LocationRow;
   depth: number;
@@ -37,10 +44,10 @@ export function buildTree(rows: LocationRow[], includeArchived: boolean): TreeNo
     row,
     depth,
     children: (byParent.get(row.id) ?? [])
-      .sort((a, b) => compareNames(a.name, b.name))
+      .sort(compareLocations)
       .map((c) => make(c, depth + 1)),
   });
-  return (byParent.get(null) ?? []).sort((a, b) => compareNames(a.name, b.name)).map((r) => make(r, 0));
+  return (byParent.get(null) ?? []).sort(compareLocations).map((r) => make(r, 0));
 }
 
 /** Ids of a location and everything beneath it. */

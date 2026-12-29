@@ -27,6 +27,8 @@ import { decodeHtmlEntities } from "../../lib/personalization";
 import { HelpLink } from "../../components/help/HelpLink";
 import { PAGE_HELP } from "../../lib/help";
 import { EmptyState } from "../../components/common/EmptyState";
+import { OpenPickLists, useOrderPicking } from "../../components/picking/OrderPicking";
+import { ALREADY_PICKED } from "../../api/pickRuns";
 
 /**
  * Pathless layout for /orders: the list lives here (not in index.tsx) so it stays mounted
@@ -187,7 +189,20 @@ function OrdersListContent() {
     },
   });
 
+  // Picking is offered only on the tab of orders still to send.
+  const picking = useOrderPicking(tab === "awaiting");
+  const [chosen, setChosen] = useState<Set<number>>(new Set());
+  const selectable = tab === "awaiting" && picking.readiness?.ready != null;
+  const toggleChosen = (id: number) =>
+    setChosen((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
   const changeTab = (id: string) => {
+    setChosen(new Set());
     setTab(id as OrderTab);
     setPage(0);
   };
@@ -211,6 +226,15 @@ function OrdersListContent() {
         })
       }
       onAction={(kind) => actionMutation.mutate({ id: order.id, kind })}
+      pick={
+        selectable
+          ? {
+              chosen: chosen.has(order.id),
+              reason: picking.readiness?.excluded?.[order.id],
+              toggle: () => toggleChosen(order.id),
+            }
+          : undefined
+      }
     />
   );
 
@@ -228,6 +252,16 @@ function OrdersListContent() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          {tab === "awaiting" && (picking.readiness?.ready?.length ?? 0) > 0 && (
+            <button
+              type="button"
+              disabled={picking.create.isPending}
+              onClick={() => picking.create.mutate(null)}
+              className="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-medium"
+            >
+              Pick ready orders ({picking.readiness!.ready.length})
+            </button>
+          )}
           <CsvImportExport
             onExport={ordersApi.exportCsv}
             invalidateKey={["orders"]}
@@ -275,6 +309,27 @@ function OrdersListContent() {
         />
       </div>
 
+      {tab === "awaiting" && <OpenPickLists runs={picking.runs} />}
+      {picking.create.error && <p className="text-sm text-red-600">{(picking.create.error as Error).message}</p>}
+      {chosen.size > 0 && (
+        <div className="flex items-center gap-3 rounded-lg bg-slate-900 px-3.5 py-2 text-sm text-white">
+          <strong className="mr-auto">
+            {chosen.size} order{chosen.size === 1 ? "" : "s"} selected
+          </strong>
+          <button
+            type="button"
+            disabled={picking.create.isPending}
+            onClick={() => picking.create.mutate([...chosen])}
+            className="rounded bg-white px-3 py-1.5 font-semibold text-slate-900"
+          >
+            Create pick list
+          </button>
+          <button type="button" onClick={() => setChosen(new Set())} className="rounded px-2 py-1.5">
+            Clear
+          </button>
+        </div>
+      )}
+
       {noOrdersAtAll && (
         <EmptyState
           title="No orders yet"
@@ -295,6 +350,7 @@ function OrdersListContent() {
       <table className="w-full border-collapse overflow-hidden rounded-lg bg-white text-left text-[12.5px] shadow-sm">
         <thead>
           <tr className="border-b border-slate-200 bg-slate-50/60">
+            {selectable && <Th>Pick</Th>}
             <Th>Order</Th>
             <Th>Channel</Th>
             <Th>Due</Th>
@@ -308,7 +364,7 @@ function OrdersListContent() {
         <tbody>
           {rows.length === 0 ? (
             <tr>
-              <td colSpan={8} className="p-6 text-center text-slate-500">
+              <td colSpan={selectable ? 9 : 8} className="p-6 text-center text-slate-500">
                 {q ? `No orders match "${q}"` : "No orders"}
               </td>
             </tr>
@@ -359,8 +415,10 @@ function OrderRow({
   order,
   onOpen,
   onAction,
+  pick,
 }: {
   order: Order;
+  pick?: { chosen: boolean; reason: string | undefined; toggle: () => void };
   onOpen: () => void;
   onAction: (kind: "allocate" | "ship") => void;
 }) {
@@ -389,6 +447,21 @@ function OrderRow({
       onClick={openDetail}
       className={`cursor-pointer border-b border-slate-100 last:border-0 hover:bg-slate-50 ${order.status === "cancelled" ? "opacity-60" : ""}`}
     >
+      {pick && (
+        // The whole cell is the label, so a near miss on the box doesn't open the order.
+        <td className="p-0 align-top" onClick={(e) => e.stopPropagation()}>
+          <label className="flex justify-center p-2.5" title={pick.reason}>
+            <input
+              type="checkbox"
+              className="h-4 w-4"
+              checked={pick.chosen}
+              disabled={pick.reason != null && pick.reason !== ALREADY_PICKED && !pick.chosen}
+              onChange={pick.toggle}
+              aria-label={`Pick order ${order.external_order_id ?? order.id}`}
+            />
+          </label>
+        </td>
+      )}
       <td className="p-2 align-top">
         <div className="font-medium">
           {order.external_order_id ? `#${order.external_order_id}` : `#${order.id}`}
@@ -466,6 +539,9 @@ function OrderRow({
           <span className="h-1.5 w-1.5 rounded-full bg-current" />
           {fulfilment.label}
         </span>
+        {pick?.reason && (pick.reason === ALREADY_PICKED || pick.reason.startsWith("On pick list") || fulfilment.label === "Ready to ship") && (
+          <div className="text-[11px] text-amber-700">{pick.reason}</div>
+        )}
         {fulfilment.detail && (
           <div className="flex items-center gap-1 text-[11px] text-slate-500">
             <span>{fulfilment.detail}</span>

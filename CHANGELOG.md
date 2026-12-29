@@ -16,6 +16,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **Check what to reorder from your phone or tablet.** Materials grouped into order now, order soon
   and already on order, with a link to the supplier.
+- **Pick lists.** On Orders, choose **Pick ready orders** or tick some and **Create pick list**:
+  products and packaging (not what's on your
+  Default kitting BOM) in the order you walk past them, on screen, on A4 or Letter, or on your
+  phone. Ticking a line moves that stock to Awaiting Orders.
+- **Set the order you walk your locations in.** Click **Reorder** on the Locations page. Lists,
+  pickers, labels and stock takes by location follow it. Untouched locations stay A to Z.
 
 ## [0.32.0] - 2026-12-28
 

@@ -328,6 +328,72 @@ async def move_item(
         await session.commit()
 
 
+# --- Picking --------------------------------------------------------------------------------
+
+
+async def pick_into(
+    session: AsyncSession, ref: ItemRef, from_location_id: int | None, awaiting_id: int, qty: Decimal, reason: str
+) -> None:
+    """Moves picked stock into Awaiting Orders (from nowhere recorded if ``from_location_id`` is
+    None). Unlike move_item, an emptied primary place stays, at zero: picking the last one must not
+    make the item forget where it lives. Never commits."""
+    item = await resolve_item(session, ref)
+    rows = await item_placements(session, ref)
+    dest = next((r for r in rows if r.location_id == awaiting_id), None)
+    if from_location_id is None:
+        loose = max(item.total - _placed(rows), ZERO)
+        if qty > loose:
+            raise _bad(f"Only {_fmt(loose)} of {item.name} has no location now.", status.HTTP_409_CONFLICT)
+    else:
+        source = next((r for r in rows if r.location_id == from_location_id), None)
+        held = Decimal(source.qty or 0) if source is not None else ZERO
+        if qty > held:
+            raise _bad(
+                f"Only {_fmt(held)} of {item.name} is recorded there now. Enter how many you found.",
+                status.HTTP_409_CONFLICT,
+            )
+        source.qty = held - qty
+        if source.qty == 0 and not source.is_primary:
+            await session.delete(source)
+    if dest is None:
+        session.add(StockPlacement(location_id=awaiting_id, qty=qty, is_primary=False, **ref.event_fields()))
+    else:
+        dest.qty = Decimal(dest.qty or 0) + qty
+    kind = PlacementEventKind.place if from_location_id is None else PlacementEventKind.move
+    session.add(_event(ref, kind, qty, from_id=from_location_id, to_id=awaiting_id, reason=reason))
+    await session.flush()
+
+
+async def put_back(
+    session: AsyncSession, ref: ItemRef, to_location_id: int | None, awaiting_id: int, qty: Decimal, reason: str
+) -> None:
+    """Undoes pick_into. No limit check: the stock was there a moment ago. Never commits."""
+    item = await resolve_item(session, ref)
+    rows = await item_placements(session, ref)
+    source = next((r for r in rows if r.location_id == awaiting_id), None)
+    held = Decimal(source.qty or 0) if source is not None else ZERO
+    if qty > held:
+        raise _bad(
+            f"Only {_fmt(held)} of {item.name} is still in Awaiting Orders, so this can’t be undone.",
+            status.HTTP_409_CONFLICT,
+        )
+    source.qty = held - qty
+    if source.qty == 0:
+        await session.delete(source)
+    if to_location_id is not None:
+        await _live_location(session, to_location_id)
+        dest = next((r for r in rows if r.location_id == to_location_id), None)
+        if dest is None:
+            session.add(StockPlacement(location_id=to_location_id, qty=qty, is_primary=False, **ref.event_fields()))
+        else:
+            dest.qty = Decimal(dest.qty or 0) + qty
+    kind = PlacementEventKind.remove if to_location_id is None else PlacementEventKind.move
+    session.add(_event(ref, kind, qty, from_id=awaiting_id, to_id=to_location_id, reason=reason))
+    await session.flush()
+    await _ensure_primary(session, ref)
+    await session.flush()
+
+
 async def empty_into(session: AsyncSession, from_location_id: int, to_location_id: int) -> int:
     """Moves everything in one location into another, merging items already there. Returns how
     many items moved. The source stays, empty."""
@@ -673,7 +739,7 @@ async def tree_summary(session: AsyncSession) -> TreeSummary:
         attention_up.update(locs.path_ids(nodes, loc_id))
     rows = [
         LocationRow(n, own.get(n.id, 0), rolled.get(n.id, 0), n.id in attention_up)
-        for n in sorted(nodes.values(), key=lambda n: (n.parent_id or 0, _natural(n.name), n.id))
+        for n in sorted(nodes.values(), key=lambda n: (n.parent_id or 0, locs.sibling_key(n), n.id))
     ]
     live = [r for r in rows if not r.node.archived]
     unplaced = sum(1 for s in sums.values() if s.primary_path is None and s.total > 0)
@@ -685,13 +751,6 @@ async def tree_summary(session: AsyncSession) -> TreeSummary:
         total_locations=len(live),
         placeable_items=len(sums),
     )
-
-
-def _natural(name: str) -> list:
-    """Natural sort key, so Box2 comes before Box10."""
-    import re
-
-    return [int(p) if p.isdigit() else p.lower() for p in re.split(r"(\d+)", name)]
 
 
 @dataclass

@@ -36,7 +36,7 @@ async def export_locations_csv(session: AsyncSession) -> str:
     rows = []
     for node in nodes.values():
         names = locs.path_names(nodes, node.id)
-        rows.append((tuple(locs._natural_key(n) for n in names), node, names))
+        rows.append((locs.path_sort_key(nodes, node.id), node, names))
     rows.sort(key=lambda r: r[0])
 
     out = io.StringIO()
