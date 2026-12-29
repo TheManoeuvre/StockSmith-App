@@ -56,6 +56,7 @@ const ALERT_TYPE_LABELS: Record<NotificationCategory, string> = {
   secondary_backup_unreachable: "Secondary backup location unreachable",
   daily_summary: "Order summary",
   stock_take_due: "Items due for counting",
+  low_stock_digest: "Weekly low stock digest",
   top_ups_due: "Locations need topping up (once a day)",
 };
 
@@ -90,6 +91,9 @@ interface Form {
   stockTakeReminderFrequency: SummaryFrequency;
   stockTakeReminderHourLocal: number;
   stockTakeReminderDayOfWeek: number;
+  lowStockDigestEnabled: boolean;
+  lowStockDigestDayOfWeek: number;
+  lowStockDigestHourLocal: number;
   pendingOrderThreshold: string;
   notifyMadeToOrderShortfalls: boolean;
   alertTypes: FormAlertType[];
@@ -112,6 +116,9 @@ function toForm(settings: NotificationSettingsValue): Form {
     stockTakeReminderFrequency: settings.stock_take_reminder_frequency,
     stockTakeReminderHourLocal: settings.stock_take_reminder_hour_local,
     stockTakeReminderDayOfWeek: settings.stock_take_reminder_day_of_week ?? 0,
+    lowStockDigestEnabled: settings.low_stock_digest_enabled,
+    lowStockDigestDayOfWeek: settings.low_stock_digest_day_of_week,
+    lowStockDigestHourLocal: settings.low_stock_digest_hour_local,
     pendingOrderThreshold: String(settings.pending_order_threshold),
     notifyMadeToOrderShortfalls: settings.notify_made_to_order_shortfalls,
     alertTypes: settings.alert_types,
@@ -168,6 +175,9 @@ export function NotificationSettings() {
         stock_take_reminder_hour_local: value.stockTakeReminderHourLocal,
         stock_take_reminder_day_of_week:
           value.stockTakeReminderFrequency === "weekly" ? value.stockTakeReminderDayOfWeek : null,
+        low_stock_digest_enabled: value.lowStockDigestEnabled,
+        low_stock_digest_day_of_week: value.lowStockDigestDayOfWeek,
+        low_stock_digest_hour_local: value.lowStockDigestHourLocal,
         pending_order_threshold: Number(value.pendingOrderThreshold) || 1,
         notify_made_to_order_shortfalls: value.notifyMadeToOrderShortfalls,
         alert_types: value.alertTypes,
@@ -405,6 +415,50 @@ export function NotificationSettings() {
             ? "No schedule: batched alerts are sent as soon as they're picked up."
             : `Digest sent at ${form.digestHours.map(hourLabel).join(", ")}.`}
         </p>
+      </SettingsCard>
+
+      <SettingsCard
+        title="Weekly low stock digest"
+        help="One list a week of materials that are low or critical with nothing on order. Nothing is sent when there is nothing to list."
+      >
+        <div className="flex items-center gap-2 text-sm">
+          <Switch
+            id="low-stock-digest-toggle"
+            checked={form.lowStockDigestEnabled}
+            onChange={(checked) => setField("lowStockDigestEnabled", checked)}
+          />
+          <label htmlFor="low-stock-digest-toggle">Send weekly low stock digest</label>
+        </div>
+        <div className="flex flex-col gap-2">
+          <FieldRow label="Day">
+            <select
+              className="rounded border border-slate-300 px-2 py-1"
+              value={form.lowStockDigestDayOfWeek}
+              disabled={!form.lowStockDigestEnabled}
+              onChange={(e) => setField("lowStockDigestDayOfWeek", Number(e.target.value))}
+            >
+              {WEEKDAYS.map((day, index) => (
+                <option key={day} value={index}>
+                  {day}
+                </option>
+              ))}
+            </select>
+          </FieldRow>
+          <FieldRow label="Time">
+            <select
+              className="rounded border border-slate-300 px-2 py-1"
+              value={form.lowStockDigestHourLocal}
+              disabled={!form.lowStockDigestEnabled}
+              onChange={(e) => setField("lowStockDigestHourLocal", Number(e.target.value))}
+            >
+              {HOURS.map((hour) => (
+                <option key={hour} value={hour}>
+                  {hourLabel(hour)}
+                </option>
+              ))}
+            </select>
+          </FieldRow>
+        </div>
       </SettingsCard>
 
       <SettingsCard title="Order summary" help="A recap of revenue, profit, and items shipped, sent on a schedule.">

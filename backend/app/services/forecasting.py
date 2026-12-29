@@ -116,6 +116,18 @@ class MaterialForecast:
     # it is part of why a row is flagged, so the UI shows it next to the supplier.
     lead_time_days: int
     status: str  # "critical" | "warning" | "insufficient_data" | "ok" (last only with include_all)
+    # At or below the user's reorder level, crediting stock due soon. Set whatever the
+    # status, so alerting can honour the reorder level on a material with little history.
+    below_floor: bool = False
+
+    @property
+    def alert_status(self) -> str:
+        """The status notifications act on. A reorder level needs no sales history, so a
+        material under it is low even while the forecast says "insufficient_data" -- otherwise
+        one drifting in and out of having enough history re-alerts each time."""
+        if self.status == "insufficient_data" and self.below_floor:
+            return "warning"
+        return self.status
 
 
 @dataclass
@@ -445,6 +457,7 @@ async def compute_material_forecasts(
                         fg_buffer_weeks=None,
                         lead_time_days=lead_time_days,
                         status="critical" if out_of_stock_on_bom else "insufficient_data",
+                        below_floor=below_floor,
                     )
                 )
             continue
@@ -496,6 +509,7 @@ async def compute_material_forecasts(
                 fg_buffer_weeks=fg_buffer_weeks,
                 lead_time_days=lead_time_days,
                 status=status,
+                below_floor=below_floor,
             )
         )
 

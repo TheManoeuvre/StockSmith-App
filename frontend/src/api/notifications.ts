@@ -18,6 +18,7 @@ export type NotificationCategory =
   | "order_cancellation_pending"
   | "daily_summary"
   | "stock_take_due"
+  | "low_stock_digest"
   | "top_ups_due";
 
 export type NotificationUrgency = "immediate" | "digest";
@@ -75,6 +76,9 @@ export interface NotificationSettings {
   stock_take_reminder_frequency: SummaryFrequency;
   stock_take_reminder_hour_local: number;
   stock_take_reminder_day_of_week: number | null;
+  low_stock_digest_enabled: boolean;
+  low_stock_digest_day_of_week: number;
+  low_stock_digest_hour_local: number;
   pending_order_threshold: number;
   notify_made_to_order_shortfalls: boolean;
   alert_types: NotificationTypeSetting[];
@@ -99,6 +103,9 @@ export interface NotificationSettingsUpdate {
   stock_take_reminder_frequency: SummaryFrequency;
   stock_take_reminder_hour_local: number;
   stock_take_reminder_day_of_week: number | null;
+  low_stock_digest_enabled: boolean;
+  low_stock_digest_day_of_week: number;
+  low_stock_digest_hour_local: number;
   pending_order_threshold: number;
   notify_made_to_order_shortfalls: boolean;
   alert_types: NotificationTypeSetting[];

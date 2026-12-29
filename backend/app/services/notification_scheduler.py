@@ -17,6 +17,7 @@ from app import edition
 from app.db import async_session_factory
 from app.models.listing import ListingPlatform
 from app.services import notification_alerts, top_ups
+from app.services.low_stock_digest import maybe_fire_low_stock_digest
 from app.services.notification_summary import maybe_fire_order_summary
 from app.services.stock_take_reminder import maybe_fire_stock_take_reminder
 from app.services.notifications import flush_digest, get_notification_settings
@@ -43,6 +44,7 @@ async def _tick() -> None:
         settings = await get_notification_settings(session)
         await maybe_fire_order_summary(session, settings)
         await maybe_fire_stock_take_reminder(session, settings)
+        await maybe_fire_low_stock_digest(session, settings)
 
 
 async def _loop() -> None:

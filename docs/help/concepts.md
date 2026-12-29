@@ -134,6 +134,13 @@ what's on the shelf plus what's due within the lead time and warning window is a
 threshold, you won't be warned. An order that's due much later doesn't silence the warning, and
 one that's overdue counts as arriving now.
 
+### Low stock notifications
+
+A material sends a **running low** notification when it first goes low, and no more than once in 7
+days after that. **Critically low** is not held back by this. Once a week (Friday 09:00 unless you
+change it) you also get one list of everything still low with nothing on order. Change or turn
+these off under **Settings › Notifications**.
+
 ## Locations
 
 A **location** is a place you keep stock: a shelf, a box, a room. Locations nest, so a box can sit on
