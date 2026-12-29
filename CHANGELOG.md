@@ -12,6 +12,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- **StockSmith now connects when added to an iPhone or iPad home screen as a web app.** In your
+  browser, tap **Copy connection link**, then paste it into the home screen app.
+
 ## [0.33.0] - 2026-12-29
 
 ### Added
