@@ -218,6 +218,16 @@ Worth measuring first: run the dev build with the browser tools, capture per-rou
 
 ---
 
+## Appearance
+
+### Dark mode
+
+**Problem:** StockSmith is light only. The browser tab icon follows the device's light/dark setting, but the app itself and its other icons don't.
+
+**Ask:** A dark theme for the app, following the device setting. Decide at the same time which icons should switch: the in-app logo and Windows tray icon can (the tray needs shell code); an iPhone home screen bookmark gets one image, and it stays navy.
+
+---
+
 ## Schema debt
 
 ### Models and the migrated schema disagree in a few places
