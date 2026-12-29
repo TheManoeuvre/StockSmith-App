@@ -137,12 +137,22 @@ class LocationNode:
     notes: str | None
     archived: bool
     position: int | None = None
+    is_awaiting_orders: bool = False
 
 
 async def load_nodes(session: AsyncSession) -> dict[int, LocationNode]:
     rows = (await session.scalars(select(Location))).all()
     return {
-        r.id: LocationNode(r.id, r.parent_id, r.name, r.code, r.notes, r.archived_at is not None, r.position)
+        r.id: LocationNode(
+            r.id,
+            r.parent_id,
+            r.name,
+            r.code,
+            r.notes,
+            r.archived_at is not None,
+            r.position,
+            r.is_awaiting_orders,
+        )
         for r in rows
     }
 
@@ -392,7 +402,6 @@ async def move_location(session: AsyncSession, location_id: int, new_parent_id: 
     location = await get_location(session, location_id)
     if location.parent_id == new_parent_id:
         return location
-    refuse_if_awaiting(location, "move")
     nodes = await load_nodes(session)
     if new_parent_id is not None:
         await _require_parent(session, new_parent_id)

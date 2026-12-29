@@ -23,6 +23,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Set the order you walk your locations in.** Click **Reorder** on the Locations page. Lists,
   pickers, labels and stock takes by location follow it. Untouched locations stay A to Z.
 
+### Fixed
+
+- You can now move Awaiting Orders inside another location. It still can't be renamed, archived or
+  deleted, including by CSV import.
+
 ## [0.32.0] - 2026-12-28
 
 ### Added

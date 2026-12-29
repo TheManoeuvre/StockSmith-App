@@ -73,6 +73,7 @@ export interface LocationDetail {
   code: string;
   notes: string | null;
   archived: boolean;
+  is_awaiting_orders: boolean;
   path: { id: number; name: string }[];
   contents: LocationContent[];
   children: LocationRow[];

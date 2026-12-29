@@ -529,7 +529,7 @@ function LocationPane({
             {hasStock && <ActionButton onClick={() => setDialog({ kind: "empty" })}>Empty into…</ActionButton>}
             <ActionButton onClick={startCount}>{openTake ? "Continue count" : "Count"}</ActionButton>
             <span className="flex-1" />
-            {canDelete ? (
+            {loc.is_awaiting_orders ? null : canDelete ? (
               <button onClick={() => setDialog({ kind: "delete" })} className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-red-700">
                 Delete
               </button>
