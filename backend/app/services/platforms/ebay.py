@@ -1144,7 +1144,7 @@ class EbayAdapter:
         out for now (logged, so the case is visible on real data) rather than netted off:
         which of several labels a credit reverses isn't stated, and guessing would silently
         move money between the original shipment and a replacement parcel. Tracked in
-        docs/backlog.md.
+        issue #184.
 
         A label bought through Seller Hub's bulk "buy labels" flow is booked as ONE
         transaction for the whole batch: its amount is the batch total, it has no orderId

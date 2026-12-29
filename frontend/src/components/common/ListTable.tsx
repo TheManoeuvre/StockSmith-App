@@ -41,7 +41,7 @@ export function GroupHeaderRow({
   label: string;
   count: number;
   colSpan: number;
-  /** Some legacy category values are stored lowercase — see docs/backlog.md's note on
+  /** Some legacy category values are stored lowercase — see issue #191 on
    *  `LegacyMaterialCategory`. Capitalised for display until that data is cleaned up. */
   capitalize?: boolean;
   /** Pass both to make the header a collapse toggle for its group. Callers that omit them

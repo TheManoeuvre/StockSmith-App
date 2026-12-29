@@ -648,7 +648,7 @@ def _decide(line: StockTakeLine, current_qty: Decimal, allocated: Decimal) -> _L
 
     Deciding in Python first is not only clearer — it is what keeps the adjustment service
     from ever refusing. A refusal rolls back inside the service and leaves the session
-    unusable (docs/backlog.md), so the cheapest defence is to not provoke one.
+    unusable (issue #172), so the cheapest defence is to not provoke one.
     """
     if line.counted_qty is None:
         return _LineOutcome(StockTakeLineStatus.skipped)
@@ -743,7 +743,7 @@ async def approve_stock_take(session: AsyncSession, stock_take_id: int) -> Appro
     **One fresh session per line.** Both adjustment services commit internally, and a
     refusal inside one rolls back and leaves that session permanently unusable — every
     later statement on it raises MissingGreenlet, including a bare SELECT, and rolling back
-    from outside does not recover it (docs/backlog.md). A single-session loop that caught a
+    from outside does not recover it (issue #172). A single-session loop that caught a
     refusal would therefore die on the *next* line rather than the guilty one. Giving each
     line its own short session from async_session_factory means a poisoned session is
     discarded with its own iteration and cannot reach anything else. Sessions never overlap,

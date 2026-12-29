@@ -27,3 +27,16 @@ Plain markdown, readable on GitHub and bundled into the app's Help page (see
 matching page in the same PR. Adding a page means adding its file, its slug in `HELP_SECTIONS`
 and a link from `docs/help/README.md` — `frontend/src/lib/help.test.ts` fails otherwise. Link
 into help from the UI with `<HelpLink doc="…" anchor="…">`, which is typed against the page list.
+
+## Backlog lives in GitHub Issues
+
+GitHub Issues is the only backlog; don't add entries to `docs/backlog.md`.
+
+- **Adding:** when the user asks to backlog something, raise an issue using the templates in
+  `.github/ISSUE_TEMPLATE/`, labelled `enhancement` or `bug`. Search open and closed issues first
+  and update an existing one rather than raising a duplicate.
+- **Public repository:** no store names, figures, order numbers or customer details.
+- **In a PR:** add `Closes #N` for each issue it fully resolves; comment or edit the issue when it
+  only resolves part.
+- **At each release:** check open issues against the release's `CHANGELOG.md` section. Close what
+  shipped, and rewrite the scope of anything partly done.
