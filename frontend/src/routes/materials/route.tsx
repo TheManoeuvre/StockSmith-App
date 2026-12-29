@@ -22,13 +22,13 @@ import { FilterTabs } from "../../components/common/FilterTabs";
 import { GroupHeaderRow, Th } from "../../components/common/ListTable";
 import { DuplicateColoursNotice } from "../../components/materials/DuplicateColoursNotice";
 import {
-  isLowStock,
   normalizeQtyForUnit,
   roundQty,
   unitLabel,
   wholeNumberStepFor,
 } from "../../lib/format";
 import { formatAmount, formatUnitCost } from "../../lib/money";
+import { isAtRisk } from "../../lib/reorder";
 import {
   formatLeadTime,
   formatWeeksShort,
@@ -42,14 +42,6 @@ import { EmptyState } from "../../components/common/EmptyState";
 import { locationsApi, type ItemLocationSummary } from "../../api/locations";
 import { useLocationTree } from "../../components/locations/useLocations";
 import { pathLabel } from "../../lib/locations";
-
-/** At risk = the forecast flags it critical/warning (by weeks-to-stockout or the user's own
- *  reorder floor), or it's simply at/below its reorder threshold — the latter covers a new
- *  material with too little sales history to forecast. Drives the "Low stock" filter tab. */
-const isAtRisk = (m: Material) =>
-  m.stockout_status === "critical" ||
-  m.stockout_status === "warning" ||
-  isLowStock(m.current_qty, m.reorder_threshold);
 
 export const Route = createFileRoute("/materials")({
   // `?location=unplaced` opens the list on its Unplaced tab — the Locations page links here from
