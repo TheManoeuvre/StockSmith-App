@@ -8,7 +8,11 @@
 const PAIR_PREFIX = "#pair=";
 
 export function pairingUrl(address: string, port: number, password: string): string {
-  return `http://${address}:${port}/${PAIR_PREFIX}${encodeURIComponent(password)}`;
+  return pairingUrlFor(`http://${address}:${port}`, password);
+}
+
+export function pairingUrlFor(origin: string, password: string): string {
+  return `${origin}/${PAIR_PREFIX}${encodeURIComponent(password)}`;
 }
 
 export function passwordFromHash(hash: string): string | null {
