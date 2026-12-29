@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <style>
+    .bg { fill: #fee2e2; }
+    .shelf { fill: #334155; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #7f1d1d; }
+      .shelf { fill: #ffffff; }
+    }
+  </style>
+  <rect x="0" y="0" width="512" height="512" rx="112" class="bg"/>
+  <rect x="64" y="238" width="384" height="36" rx="18" class="shelf"/>
+  <rect x="64" y="420" width="384" height="36" rx="18" class="shelf"/>
+  <rect x="100" y="82" width="150" height="156" rx="22" fill="#f97316"/>
+  <rect x="280" y="128" width="132" height="110" rx="22" fill="#0ea5e9"/>
+  <rect x="100" y="310" width="312" height="110" rx="22" fill="#eab308"/>
+</svg>

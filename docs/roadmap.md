@@ -8,8 +8,8 @@ goes stale. The conventions this repo already uses:
 
 - `docs/plan-*.md` — a planning pass for one theme, written before the code and kept
   updated with ✅ marks as its build order lands. These are the source of truth.
-- `docs/backlog.md` — informal improvements *not yet scheduled into a plan doc*. It is
-  deliberately unordered.
+- [GitHub Issues](https://github.com/TheManoeuvre/StockSmith-App/issues) — the backlog: bugs and improvements *not yet scheduled into a plan
+  doc*. It is deliberately unordered.
 - This file — the ordering between themes, and what "1.0" is supposed to mean.
 
 Written 2026-08-15, against 0.6.3.
@@ -51,7 +51,7 @@ runs while the window is open. `plan-background-sync.md` specifies the tray; the
 all, now that both marketplaces expose webhooks. Read the second before building the
 first — it changes step ordering, though not the tray's own design.
 
-**3. Correctness backlog.** Whatever `backlog.md` still holds after PR #23. The eBay
+**3. Correctness backlog.** Whatever open `bug` issues remain after PR #23. The eBay
 real-listing-id entry specifically must wait for PR #22, which rewrites the surrounding
 invariant.
 
@@ -180,7 +180,7 @@ Offered for confirmation, not settled:
 
 1. Everything in flight merged and released.
 2. Always-on sync working, in whatever shape `plan-always-on-sync.md` settles on.
-3. `backlog.md` empty of correctness items (nice-to-haves may survive).
+3. No open `bug` issues that affect correctness (nice-to-haves may survive).
 4. ✅ A decision recorded on shared vs. per-user marketplace app credentials — per-user.
 5. Onboarding built against the finished feature set.
 6. A print-queue decision — in scope, or explicitly post-1.0.

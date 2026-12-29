@@ -6,13 +6,21 @@ import { tanstackRouter } from "@tanstack/router-plugin/vite";
 // @ts-expect-error process is a nodejs global
 const host = process.env.TAURI_DEV_HOST;
 
+// The Dev edition has its own browser and home screen icons, so a phone can tell the two apart.
+const devEditionIcons = () => ({
+  name: "dev-edition-icons",
+  transformIndexHtml: (html: string) =>
+    // @ts-expect-error process is a nodejs global
+    process.env.STOCKSMITH_EDITION === "dev" ? html.replaceAll('href="/icons/', 'href="/icons-dev/') : html,
+});
+
 // https://vite.dev/config/
 export default defineConfig(async () => ({
   // "StockSmith Dev" (see backend/app/edition.py). Read at build time by the shell, the backend
   // and here, from the same variable.
   // @ts-expect-error process is a nodejs global
   define: { __DEV_EDITION__: JSON.stringify(process.env.STOCKSMITH_EDITION === "dev") },
-  plugins: [tanstackRouter({ target: "react", autoCodeSplitting: true }), react(), tailwindcss()],
+  plugins: [devEditionIcons(), tanstackRouter({ target: "react", autoCodeSplitting: true }), react(), tailwindcss()],
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //

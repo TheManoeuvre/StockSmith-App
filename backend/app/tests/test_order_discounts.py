@@ -34,7 +34,7 @@ def _connection():
     return SimpleNamespace(last_orders_synced_at=_FUTURE, external_account_id="shop-1")
 
 
-def _ebay_order(pricing: dict, *, order_id: str = "10-15032-41755") -> dict:
+def _ebay_order(pricing: dict, *, order_id: str = "00-00000-00006") -> dict:
     return {
         "orderId": order_id,
         "creationDate": _PLACED,
@@ -191,11 +191,11 @@ async def test_ebay_warns_when_an_order_does_not_reconcile(caplog):
                 "deliveryCost": _money("4.60"),
                 "total": _money("24.94"),  # £3.60 short: a discount nothing read
             },
-            order_id="10-15032-41755",
+            order_id="00-00000-00006",
         )
 
     assert order.subtotal == "23.94"  # still reports what eBay said, unaltered
-    assert "10-15032-41755" in caplog.text
+    assert "00-00000-00006" in caplog.text
     assert "does not reconcile" in caplog.text
 
 

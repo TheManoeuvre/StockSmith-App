@@ -10,7 +10,7 @@ on every eBay order ever imported.
 The cause was not settlement timing. eBay was rejecting the request outright:
 
 ```
-GET https://api.ebay.com/sell/finances/v1/transaction?filter=orderId:{26-14962-77224}
+GET https://api.ebay.com/sell/finances/v1/transaction?filter=orderId:{00-00000-00002}
 → 403
 {"errors":[{"errorId":215001,"domain":"ACCESS","category":"REQUEST",
   "message":"Missing x-ebay-signature-key header",
@@ -47,7 +47,7 @@ problem right up until the signing is right.
 
 **`amount` on a SALE transaction is already net of fees.** It is the credit eBay books to
 the seller, not the gross the buyer paid — the gross is `totalFeeBasisAmount`. Order
-26-14962-77224 came back as `amount` 15.14, `totalFeeBasisAmount` 18.59,
+00-00000-00002 came back as `amount` 15.14, `totalFeeBasisAmount` 18.59,
 `totalFeeAmount` 3.45, and 18.59 − 3.45 = 15.14. The old code computed
 `net = amount − fees`, which would have reported 11.69 against a real credit of 15.14 —
 understating the net by the fee on every order, the same size of error as the original

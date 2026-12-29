@@ -115,7 +115,7 @@ async def test_a_refused_material_adjustment_raises_before_dating_anything(sessi
     back internally on refusal, and in this dependency set (SQLAlchemy 2.0.51 / aiosqlite
     0.22.1) that leaves the session permanently unusable — even a bare column SELECT then
     raises MissingGreenlet, and an explicit rollback by the caller does not recover it.
-    See docs/backlog.md; it is also why Phase B's approve loop cannot simply catch a
+    See issue #172; it is also why Phase B's approve loop cannot simply catch a
     refusal and carry on with the same session.
 
     The invariant itself is structural: the date is assigned after both negative-qty

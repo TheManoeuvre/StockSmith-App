@@ -147,7 +147,7 @@ class OrderPostageCharge(Base):
 
     Rows are never deleted by a sync that no longer returns them: a marketplace filter
     window shrinking is not evidence the label was refunded. Voided/refunded labels are
-    not yet modelled (see docs/backlog.md)."""
+    not yet modelled (issue #184)."""
 
     __tablename__ = "order_postage_charges"
     __table_args__ = (

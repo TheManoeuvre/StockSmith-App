@@ -273,7 +273,7 @@ enqueues it.
 
 ## Backlog cross-reference
 
-At release prep, delete from `docs/backlog.md` whatever these stages complete —
+At release prep, close the GitHub issues these stages complete —
 "Periodic reconciliation for failed listing pushes" (Stage 4), and the Etsy
 "quantity must be consistent across all products" permanent-failure entry (Stage 4
 rider).

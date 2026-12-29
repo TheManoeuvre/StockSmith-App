@@ -3,7 +3,7 @@
 A label the marketplace confirms but won't cost per order. eBay's bulk "buy labels" flow
 books a single SHIPPING_LABEL transaction for the whole batch — batch total, no orderId —
 and returns it for every order in the batch, so storing its amount as one order's postage
-charged that order for everyone's labels (order 04-15163-59902 carried £21.90 for six
+charged that order for everyone's labels (order 00-00000-00001 carried £21.90 for six
 £3.65 labels). Such a label is now stored with amount NULL: it keeps its place in the
 sequence, and profit stays on the shipping-profile estimate. See
 OrderPostageCharge / EbayAdapter._parse_shipping_labels.
