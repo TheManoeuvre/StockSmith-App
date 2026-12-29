@@ -14,6 +14,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **StockSmith has its own icon:** stock on shelves, on the desktop app, the browser tab and your
+  phone's home screen. Already added it to your home screen? Remove it and add it again to see
+  the new icon.
 - **Pick lists.** On Orders, choose **Pick ready orders** or tick some and **Create pick list**:
   products and packaging (not what's on your
   Default kitting BOM) in the order you walk past them, on screen, on A4 or Letter, or on your

@@ -23,6 +23,14 @@ you use with a mouse).
 
 The code contains your password, so don't share a picture of it.
 
+## Add StockSmith to your home screen
+
+Connect the device first, then, with StockSmith open:
+
+- **iPhone or iPad:** in Safari, tap **Share**, then **Add to Home Screen**. If you see **Open as
+  Web App**, turn it off, so the icon opens in Safari where you are already connected.
+- **Android:** in Chrome, open the menu, then tap **Add to Home screen**.
+
 ## Count stock on your phone
 
 1. Start a stock take: on the computer, open **Stock Take** and click **Start stock take**, or use a
