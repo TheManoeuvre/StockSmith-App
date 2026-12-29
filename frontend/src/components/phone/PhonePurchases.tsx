@@ -5,8 +5,11 @@ import { materialsApi } from "../../api/materials";
 import { purchasesApi, type ReceiptsInput } from "../../api/purchases";
 import type { Material, Purchase, PurchaseLine } from "../../api/types";
 import { formatDayMonth, normalizeQtyForUnit, roundQty, todayLocalISO, unitLabel } from "../../lib/format";
+import { putAwayItemsFor } from "../../lib/putAway";
 import { ErrorBanner } from "../common/ErrorBanner";
+import type { PutAwayOutcome } from "../locations/usePutAway";
 import { PurchaseStatusPill } from "../purchases/PurchaseStatusPill";
+import { PhonePutAway } from "./PhonePutAway";
 import { Screen } from "./Screen";
 
 /** Something is still expected. A line closed short has nothing outstanding. */
@@ -150,6 +153,8 @@ export function PhonePurchaseDetail({ id }: { id: number }) {
   const [closed, setClosed] = useState<Record<number, boolean>>({});
   const [date, setDate] = useState(todayLocalISO);
   const [parcel, setParcel] = useState<string>();
+  // Unset while the put-away question for the delivery just recorded is still open.
+  const [putAway, setPutAway] = useState<PutAwayOutcome>();
 
   const invalidate = () => {
     for (const key of ["purchases", "materials", "suppliers", "dashboard-summary", "location-summaries"]) {
@@ -184,6 +189,7 @@ export function PhonePurchaseDetail({ id }: { id: number }) {
     setTyped({});
     setClosed({});
     setParcel(undefined);
+    setPutAway(undefined);
     setDate(todayLocalISO());
     setStep("edit");
   };
@@ -224,6 +230,12 @@ export function PhonePurchaseDetail({ id }: { id: number }) {
 
   if (step === "done") {
     const sent = receive.variables!.rows;
+    if (!putAway) {
+      const arrived = sent.map((r) => ({ materialId: r.line.material_id, qty: r.qty }));
+      const items = putAwayItemsFor(arrived, [...materials.values()]);
+      // A delivery that only closed lines brought nothing to put away.
+      if (items.length > 0) return <PhonePutAway items={items} onClose={setPutAway} />;
+    }
     return (
       <Screen header={<h1 className="py-2 text-xl font-semibold">{reference(purchase)}</h1>}>
         <div role="status" className="rounded-xl border border-green-600 bg-green-50 p-4">
@@ -238,8 +250,9 @@ export function PhonePurchaseDetail({ id }: { id: number }) {
           )}
         </div>
         <p className="my-3 text-[13px] text-slate-600">
-          {isOpen(purchase) ? "The rest stays open on this order." : "Nothing else is expected on this order."} If you
-          keep stock in several places, put it away on your computer.
+          {isOpen(purchase) ? "The rest stays open on this order." : "Nothing else is expected on this order."}
+          {putAway === "put" && " Put away. Anything you didn't place shows as Unassigned."}
+          {putAway === "skipped" && " Not put away. You can do that later on your computer."}
         </p>
         <Link to="/purchases" className={`flex items-center justify-center ${PRIMARY}`}>
           Back to purchases

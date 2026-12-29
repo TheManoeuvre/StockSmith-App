@@ -35,8 +35,11 @@ const purchase = {
   lines: [line(11, 1, "48"), line(12, 2, "96")],
 };
 
-function open(path: string) {
+function open(path: string, extra: Parameters<typeof setRoutes>[0] = []) {
   setRoutes([
+    ...extra,
+    // Nothing to ask about unless a test says otherwise.
+    { method: "POST", path: "/placements/split/preview", respond: () => [] },
     { method: "GET", path: "/purchases", respond: () => [purchase] },
     { method: "GET", path: "/purchases/1", respond: () => purchase },
     { method: "POST", path: "/purchases/1/receipts", respond: () => purchase },
@@ -90,5 +93,42 @@ it("records a short delivery only once it is confirmed", async () => {
     tracking_number_id: 5,
     lines: [{ line_id: 11, qty: "47" }],
     close_line_ids: [12],
+  });
+});
+
+it("asks where the delivery went straight after confirming", async () => {
+  const place = (id: number, name: string) => ({ id, parent_id: null, name, code: `L${id}`, archived: false });
+  open("/purchases/1", [
+    {
+      method: "POST",
+      path: "/placements/split/preview",
+      respond: () => [
+        {
+          material_id: 1,
+          product_id: null,
+          variant_id: null,
+          name: "Jar",
+          unit: "each",
+          qty: "48",
+          rows: [{ location_id: 1, qty: "48", kind: "usual" }],
+          ask: true,
+          unplaced_item: false,
+        },
+      ],
+    },
+    { method: "POST", path: "/placements/split", respond: () => undefined },
+    { method: "GET", path: "/locations", respond: () => ({ locations: [place(1, "Shelf"), place(2, "Loft")] }) },
+  ]);
+  await userEvent.click(await screen.findByRole("button", { name: "Receive delivery" }));
+  await userEvent.click(screen.getByRole("button", { name: "Review delivery" }));
+  await userEvent.click(screen.getByRole("button", { name: "Confirm delivery" }));
+
+  await userEvent.click(await screen.findByRole("button", { name: "Where Jar goes" }));
+  await userEvent.click(screen.getByRole("button", { name: "Loft" }));
+  await userEvent.click(screen.getByRole("button", { name: "Put away" }));
+
+  expect(await screen.findByRole("status")).toHaveTextContent("Delivery recorded");
+  expect(calls.find((c) => c.path === "/placements/split")?.body).toMatchObject({
+    items: [{ material_id: 1, rows: [{ location_id: 2, qty: "48" }] }],
   });
 });
