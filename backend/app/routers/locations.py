@@ -135,6 +135,7 @@ async def get_location(location_id: int, session: AsyncSession = Depends(get_db)
         code=d.node.code,
         notes=d.node.notes,
         archived=d.node.archived,
+        is_awaiting_orders=d.node.is_awaiting_orders,
         path=[PathSegment(id=i, name=n) for i, n in d.path],
         contents=[
             ContentRowRead(

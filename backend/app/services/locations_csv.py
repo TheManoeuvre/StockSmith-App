@@ -137,6 +137,7 @@ async def _set_archived(session: AsyncSession, leaf: Location, archive: bool) ->
     from datetime import datetime, timezone
 
     if archive:
+        locs.refuse_if_awaiting(leaf, "archive")
         if (
             await session.scalar(
                 select(StockPlacement.id).where(StockPlacement.location_id == leaf.id, StockPlacement.qty > 0).limit(1)

@@ -8,7 +8,7 @@ from fastapi import HTTPException
 from app.models.material import MaterialAdjustmentMode
 from app.models.order import Order, OrderLine
 from app.models.product import Product
-from app.services import arrivals, locations as locs, placements, top_ups
+from app.services import arrivals, locations as locs, locations_csv, placements, top_ups
 from app.services.costing import create_adjustment
 from app.tests.test_locations import _material, _product, _qty
 
@@ -125,6 +125,25 @@ async def test_what_no_order_wants_any_more_is_surplus(session):
 
     [spare] = await arrivals.surplus(session)
     assert spare.qty == Decimal(2)
+
+
+async def test_awaiting_orders_can_be_moved_but_not_deleted(session):
+    office = await locs.create_location(session, "Office", None)
+    awaiting = await locs.awaiting_orders_location(session)
+    await session.commit()
+
+    await locs.move_location(session, awaiting.id, office.id)
+    # Still the same built-in place afterwards, not a second one made at the top level.
+    again = await locs.awaiting_orders_location(session)
+    assert (again.id, again.parent_id) == (awaiting.id, office.id)
+
+    with pytest.raises(HTTPException, match="built in"):
+        await locs.delete_location(session, awaiting.id)
+    result = await locations_csv.import_locations_csv(session, b"path,archived\nOffice > Awaiting Orders,yes\n")
+    assert "built in" in result["failed"][0]["error"]
+
+    await locs.move_location(session, awaiting.id, None)
+    assert (await locs.get_location(session, awaiting.id)).parent_id is None
 
 
 async def test_awaiting_orders_cannot_be_archived_or_limited(session):

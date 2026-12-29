@@ -172,8 +172,8 @@ and waits for you to confirm:
 Change any amount or place before pressing **Put away**, or press **Not now**. You aren't asked when
 the stock has already gone to the right place.
 
-**Awaiting Orders** is created the first time it's needed. It has no limit, is used first, and can't
-be renamed or archived. For materials, a delivery only goes there if the stock you already had
+**Awaiting Orders** is created the first time it's needed. It has no limit and is used first. You can
+move it inside another location with **Move location**, but you can't rename, archive or delete it. For materials, a delivery only goes there if the stock you already had
 couldn't cover the waiting orders. If an order is cancelled, **Top-ups** lists what is no longer
 needed there.
 
