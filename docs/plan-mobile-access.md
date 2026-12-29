@@ -112,6 +112,9 @@ No page errors on the pages loaded. Saving data from a second device was not exe
 - ✅ Tablet layout and suggested stock takes (2026-12-27). Tablets now mirror the phone's screens,
   with extras the space allows (`hooks/useDevice.ts` decides which layout).
 
+- ✅ Phone materials (slice 3): what to reorder, view only, with a link to the supplier. Tablets use
+  the same screen, centred.
+
 ## Onboarding and docs impact (when built)
 
 New setting (off by default, no seed needed), a help page for connecting a device, and an

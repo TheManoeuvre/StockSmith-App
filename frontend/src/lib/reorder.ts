@@ -6,7 +6,7 @@
  */
 
 import type { Material, MaterialUnit } from "../api/types";
-import { unitRule } from "./format";
+import { isLowStock, unitRule } from "./format";
 
 const DAY_MS = 86_400_000;
 
@@ -142,4 +142,34 @@ export function coverTone(weeks: number | null): CoverTone {
   if (weeks < 2) return "red";
   if (weeks < 4) return "amber";
   return "green";
+}
+
+/** At risk = the forecast flags it critical/warning (by weeks-to-stockout or the user's own
+ *  reorder floor), or it's simply at/below its reorder threshold — the latter covers a new
+ *  material with too little sales history to forecast. */
+export function isAtRisk(m: Material): boolean {
+  return (
+    m.stockout_status === "critical" ||
+    m.stockout_status === "warning" ||
+    isLowStock(m.current_qty, m.reorder_threshold)
+  );
+}
+
+export type ReorderGroup = "now" | "soon" | "on-order";
+
+/**
+ * Which "to reorder" group a material belongs in, or null when it needs nothing.
+ *
+ * An order on its way counts towards the forecast, so a nearly-empty shelf can read "ok". Those
+ * still belong under "on-order": what's on the shelf alone is inside the warning window.
+ */
+export function reorderGroup(m: Material, warningWeeks: number): ReorderGroup | null {
+  if (Number(m.on_order_qty ?? 0) > 0) {
+    const onHand = m.weeks_of_supply_on_hand;
+    const leadWeeks = Math.max(0, m.lead_time_days ?? 0) / 5;
+    const shelfLow = onHand != null && Number(onHand) <= warningWeeks + leadWeeks;
+    return shelfLow || isAtRisk(m) ? "on-order" : null;
+  }
+  if (!isAtRisk(m)) return null;
+  return m.stockout_status === "warning" ? "soon" : "now";
 }

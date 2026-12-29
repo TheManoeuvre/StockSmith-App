@@ -109,6 +109,7 @@ class LocationDetailRead(BaseModel):
     code: str
     notes: str | None
     archived: bool
+    is_awaiting_orders: bool
     path: list[PathSegment]
     contents: list[ContentRowRead]
     children: list[LocationRead]

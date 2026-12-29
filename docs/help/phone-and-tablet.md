@@ -4,7 +4,8 @@ You can open StockSmith in the browser on a phone or tablet while it keeps runni
 computer. Your data stays on the computer.
 
 Phones and tablets show a simple home screen with only the jobs designed for touch:
-[picking orders](picking.md) and [counting stock](#count-stock-on-your-phone). The full app stays on your computer (and in a browser
+[picking orders](picking.md), [counting stock](#count-stock-on-your-phone) and
+[checking what to reorder](#check-what-to-reorder). The full app stays on your computer (and in a browser
 you use with a mouse).
 
 ## Before you start
@@ -49,6 +50,26 @@ A box left empty means "not counted" and leaves that item alone; type **0** if t
 If a count shows **Not saved**, check your Wi-Fi and tap **Try again**.
 
 Use **Not counted** to see what's left, and **Differences** to check anything that didn't match.
+
+## Check what to reorder
+
+Tap **Materials** on the home screen. You can look, but not change anything.
+
+**To reorder** groups materials, most urgent first:
+
+- **Order now**: running out, or out of stock.
+- **Order soon**: getting low.
+- **Already on order**: low on the shelf, with more on the way.
+
+The label on the right is how many weeks your stock will last. A material without enough sales
+history shows **Below level** instead, and is only listed once it drops to its reorder level.
+
+Anything at or below its reorder level is listed, even if the stock would last a long time. If that
+happens, lower its reorder level on the computer.
+
+Use **Search**, the category list, or **All** to find anything else. Tap a material for its stock,
+reorder level and supplier. Tap the supplier card to open the material's product page, or the
+supplier's website if it has none. Add either address on the computer.
 
 ## Suggested stock takes
 
