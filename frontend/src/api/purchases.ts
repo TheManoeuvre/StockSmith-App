@@ -58,6 +58,8 @@ export interface ReceiptsInput {
   /** The parcel this delivery arrived as. Omit for an untracked delivery. */
   tracking_number_id?: number | null;
   lines: ReceiptLineInput[];
+  /** Lines whose remainder is never coming, closed along with this delivery. */
+  close_line_ids?: number[];
 }
 
 export const purchasesApi = {

@@ -17,6 +17,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **StockSmith has its own icon:** stock on shelves, on the desktop app, the browser tab and your
   phone's home screen. Already added it to your home screen? Remove it and add it again to see
   the new icon.
+- **Receive deliveries on your phone or tablet.** See open purchases, check off what arrived, say
+  whether anything missing is still coming, and confirm.
 - **Check what to reorder from your phone or tablet.** Materials grouped into order now, order soon
   and already on order, with a link to the supplier.
 - **Pick lists.** On Orders, choose **Pick ready orders** or tick some and **Create pick list**:

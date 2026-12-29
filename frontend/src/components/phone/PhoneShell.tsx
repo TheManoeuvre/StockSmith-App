@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, Navigate, Outlet, useRouterState } from "@tanstack/react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { purchasesApi } from "../../api/purchases";
 import { stockTakesApi } from "../../api/stockTakes";
 import type { CountSuggestion, StockTake } from "../../api/types";
 import appIcon from "../../assets/app-icon.png";
@@ -12,6 +13,7 @@ import { ErrorBanner } from "../common/ErrorBanner";
 import { PhonePicking } from "../picking/PhonePicking";
 import { SampleWorkspaceBanner } from "../onboarding/SampleWorkspace";
 import { PhoneMaterialDetail, PhoneMaterials, START_FILTERS } from "./PhoneMaterials";
+import { isOpen, isOverdue, PhonePurchaseDetail, PhonePurchases } from "./PhonePurchases";
 import { MAX_SIZE, SuggestionCard } from "./SuggestionCard";
 
 const SIZE_KEY = "stocksmith-suggestion-size";
@@ -35,6 +37,9 @@ export function PhoneShell() {
   if (path === "/materials") return <PhoneMaterials filters={filters} onFilters={setFilters} />;
   const material = /^\/materials\/(\d+)$/.exec(path);
   if (material) return <PhoneMaterialDetail id={Number(material[1])} />;
+  if (path === "/purchases") return <PhonePurchases />;
+  const purchase = /^\/purchases\/(\d+)$/.exec(path);
+  if (purchase) return <PhonePurchaseDetail key={purchase[1]} id={Number(purchase[1])} />;
   if (path !== "/") return <Navigate to="/" replace />;
   return <PhoneHome />;
 }
@@ -87,6 +92,7 @@ function PhoneHome() {
         {error && <ErrorBanner error={error} />}
         {!takes && !error && <p className="text-slate-500">Loading…</p>}
         <MaterialsCard />
+        <PurchasesCard />
         <div
           className={
             !tablet
@@ -134,10 +140,28 @@ function PhoneHome() {
   );
 }
 
+function PurchasesCard() {
+  const { data } = useQuery({ queryKey: ["purchases"], queryFn: () => purchasesApi.list() });
+  const open = data?.filter(isOpen);
+  const overdue = open?.filter(isOverdue).length ?? 0;
+  return (
+    <Link to="/purchases" className="mb-6 block rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <span className="block font-semibold">Purchases</span>
+      {open && (
+        <span className="mt-1 block text-sm text-slate-500">
+          {open.length === 0 ? "Nothing on order" : `${open.length} open`}
+          {overdue > 0 && ` · ${overdue} overdue`}
+        </span>
+      )}
+      <span className="mt-2 block text-sm font-semibold text-blue-700">View ›</span>
+    </Link>
+  );
+}
+
 function MaterialsCard() {
   const { toReorder } = useReorderList();
   return (
-    <Link to="/materials" className="mb-6 block rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <Link to="/materials" className="mb-3 block rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
       <span className="block font-semibold">Materials</span>
       {toReorder != null && (
         <span className="mt-1 block text-sm text-slate-500">

@@ -119,6 +119,9 @@ class PurchaseReceiptsCreate(BaseModel):
     # The parcel this delivery arrived as, if tracked. Must belong to this order.
     tracking_number_id: int | None = None
     lines: list[PurchaseReceiptLineInput]
+    # Lines whose remainder is never coming, closed in the same transaction as the delivery
+    # so a dropped connection can't record one without the other. No cost is apportioned.
+    close_line_ids: list[int] = []
 
 
 class PurchaseLineCloseInput(BaseModel):

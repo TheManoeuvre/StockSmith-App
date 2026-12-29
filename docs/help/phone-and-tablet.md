@@ -4,8 +4,8 @@ You can open StockSmith in the browser on a phone or tablet while it keeps runni
 computer. Your data stays on the computer.
 
 Phones and tablets show a simple home screen with only the jobs designed for touch:
-[picking orders](picking.md), [counting stock](#count-stock-on-your-phone) and
-[checking what to reorder](#check-what-to-reorder). The full app stays on your computer (and in a browser
+[picking orders](picking.md), [counting stock](#count-stock-on-your-phone),
+[receiving deliveries](#receive-a-delivery) and [checking what to reorder](#check-what-to-reorder). The full app stays on your computer (and in a browser
 you use with a mouse).
 
 ## Before you start
@@ -70,6 +70,28 @@ happens, lower its reorder level on the computer.
 Use **Search**, the category list, or **All** to find anything else. Tap a material for its stock,
 reorder level and supplier. Tap the supplier card to open the material's product page, or the
 supplier's website if it has none. Add either address on the computer.
+
+## Receive a delivery
+
+Tap **Purchases** on the home screen to see orders you're still waiting for, grouped into
+**Overdue**, **Due soon** (the next week), **Later** and **No date**. Search by supplier, order
+number or tracking number. Add new purchases and tracking numbers on the computer.
+
+1. Tap an order, then **Receive delivery**.
+2. Choose the parcel, if the order has tracking numbers.
+3. Every line starts with everything outstanding. Change anything that's different.
+4. If a line is short, say whether the rest is **Still coming** (it stays on order) or **Not
+   coming** (the line is closed).
+5. Tap **Review delivery**, check it, then tap **Confirm delivery**. Nothing changes until then.
+
+There are no costs to enter: each delivery takes its share of the order's cost. Do these on the
+computer instead:
+
+- **More arrived than you ordered:** change the order first.
+- **Charged in full but sent short:** receive it there and close the line with the cost carried
+  onto what arrived. Or choose **Still coming** on the phone and close it on the computer later.
+- **Undo a delivery** or reopen a closed line.
+- **Put stock away**, if you keep a material in several places. See [Locations](locations.md).
 
 ## Suggested stock takes
 

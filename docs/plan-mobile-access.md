@@ -115,6 +115,9 @@ No page errors on the pages loaded. Saving data from a second device was not exe
 - ✅ Phone materials (slice 3): what to reorder, view only, with a link to the supplier. Tablets use
   the same screen, centred.
 
+- ✅ Phone purchases: open orders, and receiving a delivery with a confirm step. Camera scanning is
+  to be investigated (#369).
+
 ## Onboarding and docs impact (when built)
 
 New setting (off by default, no seed needed), a help page for connecting a device, and an
