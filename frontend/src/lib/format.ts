@@ -130,6 +130,13 @@ export function isLowStock(currentQty: string, reorderThreshold: string): boolea
 
 // A compact date for dense rows (stock history, PO lists): "20 Aug". No year — this is for
 // browsing recent movements, not for telling one January apart from the next.
+/** Today on this computer's clock, as the YYYY-MM-DD a date input wants. */
+export function todayLocalISO(): string {
+  const now = new Date();
+  const offset = now.getTimezoneOffset() * 60_000;
+  return new Date(now.getTime() - offset).toISOString().slice(0, 10);
+}
+
 export function formatDayMonth(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { day: "2-digit", month: "short" });
 }

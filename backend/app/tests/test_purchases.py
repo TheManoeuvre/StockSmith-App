@@ -780,3 +780,33 @@ async def test_a_delivery_cannot_use_another_orders_tracking_number(session):
             tracking_number_id=theirs.tracking_numbers[0].id,
         )
     assert bad.value.status_code == 400
+
+
+async def test_a_delivery_can_close_what_is_not_coming(session):
+    material = await _material(session)
+    purchase = await _order(session, material.id, 10, 20)
+    line_id = await _line_id(session, purchase)
+
+    updated = await purchase_receipts.record_receipts(
+        session, purchase.id, [(line_id, Decimal(6), None)], close_line_ids=[line_id]
+    )
+
+    assert updated.status == PurchaseStatus.received
+    assert updated.lines[0].received_qty == 6
+    assert updated.lines[0].outstanding_qty == 0
+    assert updated.lines[0].closed_at is not None
+
+
+async def test_closing_without_a_delivery_and_refusing_a_full_line(session):
+    material = await _material(session)
+    purchase = await _order(session, material.id, 10, 20)
+    line_id = await _line_id(session, purchase)
+
+    with pytest.raises(HTTPException):
+        await purchase_receipts.record_receipts(
+            session, purchase.id, [(line_id, Decimal(10), None)], close_line_ids=[line_id]
+        )
+
+    updated = await purchase_receipts.record_receipts(session, purchase.id, [], close_line_ids=[line_id])
+    assert updated.lines[0].outstanding_qty == 0
+    assert updated.lines[0].receipts == []

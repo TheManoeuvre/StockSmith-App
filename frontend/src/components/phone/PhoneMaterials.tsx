@@ -12,9 +12,8 @@ import { formatWeeksShort, STOCKOUT_BADGE_CLASS } from "../../lib/forecast";
 import { pathLabel } from "../../lib/locations";
 import { webUrl } from "../../lib/links";
 import { LayersIcon } from "../products/ProductImage";
-import { DevEditionBanner } from "../common/DevEditionBanner";
 import { ErrorBanner } from "../common/ErrorBanner";
-import { SampleWorkspaceBanner } from "../onboarding/SampleWorkspace";
+import { Screen } from "./Screen";
 
 export interface MaterialFilters {
   query: string;
@@ -262,21 +261,6 @@ function Detail({
       ) : (
         <div className={card}>{supplierBody}</div>
       )}
-    </div>
-  );
-}
-
-function Screen({ header, children }: { header: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <div className="flex h-dvh flex-col bg-slate-50 text-slate-900">
-      {__DEV_EDITION__ && <DevEditionBanner />}
-      <SampleWorkspaceBanner />
-      <header className="border-b border-slate-200 px-4 pb-3 pt-2">
-        <div className="mx-auto max-w-2xl">{header}</div>
-      </header>
-      <main className="flex-1 overflow-y-auto px-4 py-4">
-        <div className="mx-auto max-w-2xl pb-8">{children}</div>
-      </main>
     </div>
   );
 }

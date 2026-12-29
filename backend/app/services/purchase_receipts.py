@@ -110,13 +110,16 @@ async def record_receipts(
     received_at: datetime | None = None,
     notes: str | None = None,
     tracking_number_id: int | None = None,
+    close_line_ids: list[int] | None = None,
 ) -> Purchase:
     """Record one delivery against a purchase order. `lines` is (line_id, qty, total_cost?).
 
     `tracking_number_id`, when given, ties the whole delivery to one of the order's tracking
-    numbers. Commits.
+    numbers. `close_line_ids` are lines whose remainder (after this delivery) is never
+    coming; `lines` may be empty when there are some. Commits.
     """
-    if not lines:
+    close_line_ids = close_line_ids or []
+    if not lines and not close_line_ids:
         raise HTTPException(status_code=http_status.HTTP_400_BAD_REQUEST, detail="Nothing to receive")
 
     purchase = await _load_purchase(session, purchase_id)
@@ -164,6 +167,24 @@ async def record_receipts(
         if material is not None:
             await validate_qty_for_unit(session, qty, material.unit, "qty")
 
+    receiving = {line_id: qty for line_id, qty, _ in lines}
+    closing: set[int] = set()
+    for line_id in close_line_ids:
+        line = by_id.get(line_id)
+        if line is None:
+            raise HTTPException(
+                status_code=http_status.HTTP_400_BAD_REQUEST,
+                detail=f"Line {line_id} is not on this purchase order",
+            )
+        if line_id in closing or line.closed_at is not None:
+            raise HTTPException(status_code=http_status.HTTP_400_BAD_REQUEST, detail="That line is already closed")
+        if line.outstanding_qty - receiving.get(line_id, 0) <= 0:
+            raise HTTPException(
+                status_code=http_status.HTTP_400_BAD_REQUEST,
+                detail="That line is already complete: there is nothing outstanding to close",
+            )
+        closing.add(line_id)
+
     # A material whose ledger is empty has a *provable* zero, so the quantity after its
     # first delivery is exactly what was delivered — that is a verified count, and asking
     # someone to go and count the box they have just opened is busywork. Deliberately not
@@ -192,6 +213,9 @@ async def record_receipts(
             )
         )
 
+    for line_id in closing:
+        by_id[line_id].closed_at = datetime.now(timezone.utc)
+
     await session.flush()
     await session.refresh(purchase, ["lines"])
     await refresh_purchase_status(purchase)
@@ -201,7 +225,7 @@ async def record_receipts(
         if material is not None:
             material.last_stock_take_at = at
 
-    await recompute_materials(session, {by_id[line_id].material_id for line_id, _, _ in lines})
+    await recompute_materials(session, {by_id[line_id].material_id for line_id in receiving.keys() | closing})
     await session.commit()
     return await _load_purchase(session, purchase_id)
 

@@ -398,6 +398,7 @@ async def create_receipts(
         received_at=payload.received_at,
         notes=payload.notes,
         tracking_number_id=payload.tracking_number_id,
+        close_line_ids=payload.close_line_ids,
     )
 
 

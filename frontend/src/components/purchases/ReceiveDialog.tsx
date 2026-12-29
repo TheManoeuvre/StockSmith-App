@@ -3,7 +3,7 @@ import { Modal } from "../common/Modal";
 import { ErrorBanner } from "../common/ErrorBanner";
 import type { Material, Purchase, PurchaseLine } from "../../api/types";
 import type { ReceiptLineInput } from "../../api/purchases";
-import { normalizeQtyForUnit, roundQty, wholeNumberStepFor } from "../../lib/format";
+import { normalizeQtyForUnit, roundQty, todayLocalISO, wholeNumberStepFor } from "../../lib/format";
 import { currencySymbol, formatAmount } from "../../lib/money";
 
 /**
@@ -14,12 +14,6 @@ import { currencySymbol, formatAmount } from "../../lib/money";
  * pro-rata figure as its placeholder, so the sensible default is visible rather than
  * something you have to know about.
  */
-function todayLocalISO(): string {
-  const now = new Date();
-  const offset = now.getTimezoneOffset() * 60_000;
-  return new Date(now.getTime() - offset).toISOString().slice(0, 10);
-}
-
 function proRata(line: PurchaseLine, qty: string): string {
   const ordered = Number(line.qty);
   const receiving = Number(qty);
