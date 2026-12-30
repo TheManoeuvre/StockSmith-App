@@ -10,9 +10,6 @@ from app.models.asset import AssetType
 _SUBFOLDER_BY_ASSET_TYPE: dict[AssetType, str] = {
     AssetType.main_image: "images",
     AssetType.listing_image: "images",
-    AssetType.step: "cad",
-    AssetType.threemf: "cad",
-    AssetType.gcode: "gcode",
 }
 
 _THUMBNAIL_ASSET_TYPES = {AssetType.main_image, AssetType.listing_image}
@@ -88,11 +85,25 @@ def _unique_filename(folder: Path, filename: str) -> str:
     return f"{stem}-{n}{suffix}"
 
 
+def file_type_subfolder(file_type_id: int, name: str) -> str:
+    """Where a user-defined type's files go. The id prefix keeps two names that slugify alike
+    apart; a later rename only affects new uploads, since each asset stores its own path."""
+    return f"files/{file_type_id:02d}-{slugify(name)}"
+
+
 def save_upload(
-    product_id: int, product_name: str, asset_type: AssetType, original_filename: str, data: bytes
+    product_id: int,
+    product_name: str,
+    asset_type: AssetType,
+    original_filename: str,
+    data: bytes,
+    subfolder: str | None = None,
 ) -> tuple[str, str]:
-    """Writes the upload to disk, returns (relative_path, filename_used)."""
-    subfolder = _SUBFOLDER_BY_ASSET_TYPE[asset_type]
+    """Writes the upload to disk, returns (relative_path, filename_used). `subfolder` is
+    required for AssetType.file and ignored for images."""
+    subfolder = _SUBFOLDER_BY_ASSET_TYPE.get(asset_type) or subfolder
+    if subfolder is None:
+        raise ValueError("A file asset needs its type's subfolder")
     folder = resolve_product_folder(product_id, product_name) / subfolder
     folder.mkdir(parents=True, exist_ok=True)
 

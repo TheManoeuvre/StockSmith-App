@@ -143,6 +143,7 @@ export function ReferenceDataTable<T extends ReferenceRow>({
   fields,
   usageLabel,
   allowDelete = true,
+  isBuiltIn,
   extraRowActions,
   rowLeading,
   columns,
@@ -159,6 +160,8 @@ export function ReferenceDataTable<T extends ReferenceRow>({
   /** "12 materials" — reads differently per resource, so the caller words it. */
   usageLabel: (count: number) => string;
   allowDelete?: boolean;
+  /** A row the app relies on: its name is fixed and it can't be deleted. */
+  isBuiltIn?: (row: T) => boolean;
   extraRowActions?: (row: T) => React.ReactNode;
   /** Small visual rendered before the row's name in the collapsed header — e.g. a colour
    *  swatch. Omit for tables with nothing to show there. */
@@ -292,10 +295,14 @@ export function ReferenceDataTable<T extends ReferenceRow>({
                       row={row}
                       rows={rows}
                       title={title}
-                      fields={fields}
+                      fields={
+                        isBuiltIn?.(row)
+                          ? fields.map((f) => (f.key === "name" ? { ...f, disabled: true, hint: "Built in" } : f))
+                          : fields
+                      }
                       api={api}
                       queryKey={queryKey}
-                      allowDelete={allowDelete}
+                      allowDelete={allowDelete && !isBuiltIn?.(row)}
                       usageLabel={usageLabel}
                       extraRowActions={extraRowActions}
                       expandedExtras={expandedExtras}

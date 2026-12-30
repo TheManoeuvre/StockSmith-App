@@ -161,7 +161,7 @@ async def test_non_image_assets_do_not_count_towards_the_image_cap(session):
         session.add(
             ProductAsset(
                 product_id=product.id,
-                asset_type=AssetType.gcode,
+                asset_type=AssetType.file,
                 file_path=f"p/{i}.gcode",
                 original_filename=f"{i}.gcode",
             )
