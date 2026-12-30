@@ -28,9 +28,18 @@ The code contains your password, so don't share a picture of it.
 
 Connect the device first, then, with StockSmith open:
 
-- **iPhone or iPad:** in Safari, tap **Share**, then **Add to Home Screen**. If you see **Open as
-  Web App**, turn it off, so the icon opens in Safari where you are already connected.
+- **iPhone or iPad:** in Safari, tap **Share**, then **Add to Home Screen**.
 - **Android:** in Chrome, open the menu, then tap **Add to Home screen**.
+
+On an iPhone or iPad, if **Open as Web App** is on, the icon opens without Safari's toolbars but
+starts unconnected, because it doesn't share Safari's saved settings. Connect it once:
+
+1. In Safari, open StockSmith and tap **Copy connection link** at the bottom of the home screen.
+2. Open StockSmith from your home screen icon.
+3. Paste the link into the box and tap **Connect**.
+
+The link contains your password, so don't share it. If you'd rather not do this, turn **Open as Web
+App** off when adding the icon, and it opens in Safari, already connected.
 
 ## Count stock on your phone
 

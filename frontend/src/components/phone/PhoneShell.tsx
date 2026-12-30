@@ -14,6 +14,7 @@ import { PhonePicking } from "../picking/PhonePicking";
 import { SampleWorkspaceBanner } from "../onboarding/SampleWorkspace";
 import { PhoneMaterialDetail, PhoneMaterials, START_FILTERS } from "./PhoneMaterials";
 import { isOpen, isOverdue, PhonePurchaseDetail, PhonePurchases } from "./PhonePurchases";
+import { CopyConnectionLink } from "./CopyConnectionLink";
 import { MAX_SIZE, SuggestionCard } from "./SuggestionCard";
 
 const SIZE_KEY = "stocksmith-suggestion-size";
@@ -135,6 +136,7 @@ function PhoneHome() {
             </Section>
           )}
         </div>
+        <CopyConnectionLink />
       </main>
     </div>
   );

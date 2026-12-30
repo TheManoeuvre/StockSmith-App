@@ -86,7 +86,7 @@ function App() {
   }, []);
 
   if (!ready) return <SplashScreen />;
-  if (unpaired) return <PairingScreen />;
+  if (unpaired) return <PairingScreen onPaired={() => setUnpaired(false)} />;
   return (
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />

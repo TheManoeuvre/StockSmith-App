@@ -24,6 +24,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and G-code sections are gone: any files you had there are kept, under file types of the same
   names, on the products that had them.
 
+### Fixed
+
+- **StockSmith now connects when added to an iPhone or iPad home screen as a web app.** In your
+  browser, tap **Copy connection link**, then paste it into the home screen app.
+
 ## [0.33.0] - 2026-12-29
 
 ### Added
