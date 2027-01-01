@@ -182,10 +182,18 @@ with the reason shown and a link to its Box check panel.
 
 ### 5.3 Screens (designed 2027-01-01)
 
-- **Computer:** on Orders, tick the ready orders and **Print pack list**. One A4 page per order,
-  soonest ship-by first, with a tick box per line.
-- **Phone:** one order at a time: box to use, then the lines. **Packed · next order** is available
-  once every line is ticked. Like picking, this does not change the order's status.
+- **Computer, choosing:** on Orders, tick the ready orders, then print **full pages** (one per order)
+  or a **compact sheet**. A status column shows To pack or Packed.
+- **Computer, packing:** orders on the left, the chosen order's box and lines on the right.
+- **Phone:** one order at a time: box to use, then the lines.
+- **Compact sheet:** every order on as few pages as possible, for the bench only: order number,
+  ship-by, box, lines with quantity and personalisation, and a Packed tick box. An order is never
+  split across pages.
+
+### 5.4 Packed marker
+
+**Mark packed** records that an order is boxed, and can be undone. It is a marker, not an order
+status: it moves no stock, changes nothing on the marketplace, and clears when the order ships.
 
 ## 6. Box stickers — dropped
 
