@@ -185,7 +185,7 @@ with the reason shown and a link to its Box check panel.
 Packing lives inside **Orders**. There is no separate Pack page.
 
 - **Orders list:** tick orders, then the selection bar offers pick list, pack pages, compact sheet
-  and **Mark packed**. The Fulfilment column shows the box and a Packed marker.
+  and **Mark packed**. The Fulfilment column shows Awaiting packing or Packed, with the box.
 - **Computer, one order:** a **Pack** tab in the order's side panel: box to use, lines to tick,
   **Mark packed**. The panel's previous and next arrows step through orders.
 - **Phone:** one order at a time, laid out like the phone pick list, with **‹ Home**.
@@ -193,10 +193,20 @@ Packing lives inside **Orders**. There is no separate Pack page.
   ship-by, box, lines with quantity and personalisation, and a Packed tick box. An order is never
   split across pages.
 
-### 5.4 Packed marker
+### 5.4 Packed status
 
-**Mark packed** records that an order is boxed, and can be undone. It is a marker, not an order
-status: it moves no stock, changes nothing on the marketplace, and clears when the order ships.
+An open order reads **Awaiting packing → Packed → Shipped**. Orders still short of stock keep their
+current labels (Not allocated, Part allocated, Needs mapping) until every unit is allocated.
+
+- **Optional.** An order shipped on the sales platform, or shipped here without packing, moves on
+  exactly as it does today.
+- **Order of the Awaiting shipment tab:** Packed, then Awaiting packing, then everything else, each
+  soonest due first. The tab keeps its name. Sorting is done by the server, as the list is paged.
+- **How it's stored:** a packed time on the order. The underlying status stays `allocated`, so
+  stock, imports and marketplace sync are untouched.
+- Marking packed can be undone. It clears if the order stops being fully allocated or its lines
+  change. A pending cancellation still shows first, so a packed parcel isn't posted by mistake.
+- An order with an unconfirmed box can't be marked packed.
 
 ## 6. Box stickers — dropped
 
