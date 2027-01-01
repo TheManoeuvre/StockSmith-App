@@ -20,6 +20,8 @@ The first target is Bambu Lab P2S and H2D. Nothing in stage 1 assumes 3D printin
 | Print for stock, to order, or both? | Both, set by product. |
 | Normal working hours | Queue runs as usual: due orders first, fewest filament changes. |
 | Quiet hours | User configurable. Nobody is there to clear plates or change filament; printers can run. A delayed start inside them is fine if the plate is clear and filament loaded. |
+| Before quiet hours | Fit shorter prints that finish, and can be cleared, before quiet hours start. |
+| Dispatch | Due today means before the day's dispatch time, which is normally before quiet hours. |
 | Overnight timing | Jobs are timed to finish near the end of quiet hours, so the day starts with clearing plates. |
 | Outcome of a print | Marked by hand after clearing the plate: success or failed. |
 | Stopped prints | Estimate the material written off; the user can overwrite it. |
@@ -145,13 +147,24 @@ risk** when there is no longer time to print it twice. A failure during quiet ho
 when they end, so quiet time doesn't count as time to react. Finishing time is optional per product;
 orders with no dispatch date use a configurable default.
 
+### Dispatch time
+
+A configurable time of day (for example the post collection), per weekday. Anything due that day
+must be printed **and finished** before it. An overnight print never helps today's dispatch.
+
+### Before quiet hours
+
+Fill each printer's time with jobs that finish early enough to be cleared before quiet hours start,
+in the order above, shorter prints taking a gap a longer one would not fit. Then leave the overnight
+plate running.
+
 ### Quiet hours
 
 - Set per day of week, in the computer's local time.
 - Each free printer gets the plate that best uses the gap, preferring the largest yield that orders
   or targets need, and no new filament change.
 - The start is delayed so the print finishes shortly before quiet hours end.
-- An urgent job starts at once instead and waits on the plate, keeping slack for a reprint.
+- A job due the next morning starts at once instead and waits on the plate, keeping slack for a reprint.
 - "Print immediately" remains available for any job.
 
 Stock targets fill idle time only after every order is covered.
