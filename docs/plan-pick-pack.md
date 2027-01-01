@@ -182,10 +182,13 @@ with the reason shown and a link to its Box check panel.
 
 ### 5.3 Screens (designed 2027-01-01)
 
-- **Computer, choosing:** on Orders, tick the ready orders, then print **full pages** (one per order)
-  or a **compact sheet**. A status column shows To pack or Packed.
-- **Computer, packing:** orders on the left, the chosen order's box and lines on the right.
-- **Phone:** one order at a time: box to use, then the lines.
+Packing lives inside **Orders**. There is no separate Pack page.
+
+- **Orders list:** tick orders, then the selection bar offers pick list, pack pages, compact sheet
+  and **Mark packed**. The Fulfilment column shows the box and a Packed marker.
+- **Computer, one order:** a **Pack** tab in the order's side panel: box to use, lines to tick,
+  **Mark packed**. The panel's previous and next arrows step through orders.
+- **Phone:** one order at a time, laid out like the phone pick list, with **‹ Home**.
 - **Compact sheet:** every order on as few pages as possible, for the bench only: order number,
   ship-by, box, lines with quantity and personalisation, and a Packed tick box. An order is never
   split across pages.

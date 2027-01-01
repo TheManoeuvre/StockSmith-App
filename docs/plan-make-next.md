@@ -5,7 +5,7 @@ Written 2027-01-01, before any code. **Nothing here is built.**
 StockSmith knows what orders are short of and what the materials could make. It doesn't say what to
 make next, how to order the work, or what to load into a printer. This plan adds that in stages:
 
-1. a **Make list** and a **To finish list**, on screen or printed, useful with no printer connected;
+1. a **Make** list covering printing and finishing, on screen or printed, useful with no printer connected;
 2. **print files** that StockSmith can read, and a **daily print plan** per printer;
 3. a **connection to [Bambuddy](https://github.com/maziggy/bambuddy)**, which runs the printers.
 
@@ -83,10 +83,12 @@ Making becomes **print, then finish**.
 
 ---
 
-## 4. Lists
+## 4. The Make page
 
-**Make list** — one row per product or variation: how many, why, by when, whether materials are
-there, and which file.
+Printing and finishing are two stages of one job, so they share one **Make** page, filtered by
+**All · To print · To finish**. One row per product or variation, grouped by product: why it's
+needed and by when, how many to print, how many to finish (with the finishing materials to gather),
+and whether materials are there. Rows come in this order:
 
 1. Owed to orders.
 2. Top-up to a target level (new, optional per product or variation), shown separately and never
@@ -94,11 +96,11 @@ there, and which file.
 
 Quantity = owed + target shortfall − free finished stock − awaiting finishing − already printing.
 
-**To finish list** — units awaiting finishing, the orders waiting on them, and the finishing
-materials to gather.
+Recording a print moves the quantity to To finish; recording a finish makes it ready to ship.
 
-Both print cleanly and work on a phone. The printed Make list has blank **Made** and **Failed**
-columns to record from afterwards. The first Make list (orders only) has no print times.
+The phone shows the same page, finishing first. The printed list carries both stages; its Make rows
+have blank **Made** and **Failed** columns to record from afterwards. The first version (orders
+only) has no print times.
 
 ---
 
@@ -237,7 +239,7 @@ so StockSmith owns those.
 | Stage | Contents | Done when |
 |---|---|---|
 | 0 | Read sample P2S and H2D files | The table in §5 is confirmed or corrected |
-| 1 | Make list, target levels, two-stage making, To finish list | A day's work can be run from paper |
+| 1 | Make page (print and finish), target levels, two-stage making | A day's work can be run from paper |
 | 2 | Print files and plates, reading sliced files | A Make list row says which plates to run |
 | 3 | Read printers and slots from Bambuddy; quiet hours, daily plan, outcome marking, alerts | The plan is followed by hand for a few weeks and its choices are trusted |
 | 4 | Send jobs to Bambuddy and receive results | A print is recorded without retyping |
