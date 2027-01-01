@@ -30,6 +30,8 @@ The first target is Bambu Lab P2S and H2D. Nothing in stage 1 assumes 3D printin
 | Spare parts | None held or shared between products. |
 | Finishing | A printed item is not ready to sell. It is then finished or assembled, and can fail there too. |
 | Printer control | Use Bambuddy over its API. LAN-only mode is acceptable. StockSmith sends no commands to a printer itself. |
+| Several printers of one model | Treated as a pool; a job can be pinned. |
+| Notifications | Wanted. |
 | Audience | The author first. Anything printer-specific is optional for other sellers. |
 
 ---
@@ -190,12 +192,25 @@ labelled so. The figure is always editable, for anyone who weighs the scrap.
 
 ## 8. Bambuddy
 
-| StockSmith decides | Bambuddy does |
+Use Bambuddy for everything about running a printer, and build none of it here.
+
+| Area | Owner |
 |---|---|
-| What to make and how many | Sends files to printers |
-| Printer, order, start time | Runs the queue |
-| Slot loading | Matches slots, watches progress |
-| Stock, builds, material use | Reports finished or failed |
+| Orders, stock, materials, costs, finishing | StockSmith |
+| What to make, order of work, quiet hours, dispatch time | StockSmith |
+| Printer connection, sending files, running the queue | Bambuddy |
+| Choosing a printer in a pool ("Any P2S") and matching slots | Bambuddy; StockSmith pins timed overnight jobs |
+| Live progress, camera, failure detection, maintenance | Bambuddy; link to it |
+| Estimating a stopped print's filament | Bambuddy; StockSmith records it |
+| Timeline | StockSmith shows the plan, with quiet hours, dispatch and what needs the user |
+| "Needs you" alerts | StockSmith's existing notifications (Pushover, Windows toast) |
+
+Keep printer production quiet hours separate from the notification quiet hours StockSmith already has.
+
+[Bambuddy Orders](https://wiki.bambuddy.cool/orders/) is a separate, paid application that takes shop
+orders, queues prints, keeps a parts shelf and stock goals, and marks orders shipped. It overlaps
+StockSmith and is **not** part of this plan. Its documentation shows Shopify, WooCommerce and Etsy
+(by file import); no eBay, Square, hardware materials or finishing step was found.
 
 From its [queue](https://wiki.bambuddy.cool/features/print-queue/) and
 [API](https://wiki.bambuddy.cool/reference/api/) documentation (read 2027-01-01, **not tested**):
@@ -220,8 +235,8 @@ so StockSmith owns those.
 | 0 | Read sample P2S and H2D files | The table in §5 is confirmed or corrected |
 | 1 | Make list, target levels, two-stage making, To finish list | A day's work can be run from paper |
 | 2 | Print files and plates, reading sliced files | A Make list row says which plates to run |
-| 3 | Quiet hours, printers and slots, daily plan, outcome marking | The plan is followed by hand for a few weeks and its choices are trusted |
-| 4 | Bambuddy: send jobs, receive results | A print is recorded without retyping |
+| 3 | Read printers and slots from Bambuddy; quiet hours, daily plan, outcome marking, alerts | The plan is followed by hand for a few weeks and its choices are trusted |
+| 4 | Send jobs to Bambuddy and receive results | A print is recorded without retyping |
 
 ---
 
