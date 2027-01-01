@@ -12,6 +12,18 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Your own file types on a product's Assets tab.** Add patterns, recipes, 3MF files or anything
+  else, from the tab itself or under **Settings › Lists › File types**, and choose which products
+  have which.
+
+### Changed
+
+- A product's Assets tab now starts with **Images** and **Assembly guides**. The fixed STEP, 3MF
+  and G-code sections are gone: any files you had there are kept, under file types of the same
+  names, on the products that had them.
+
 ### Fixed
 
 - **StockSmith now connects when added to an iPhone or iPad home screen as a web app.** In your

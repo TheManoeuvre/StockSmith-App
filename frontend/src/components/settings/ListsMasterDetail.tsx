@@ -6,6 +6,8 @@ import { materialCategoriesApi } from "../../api/materialCategories";
 import { materialTypesApi } from "../../api/materialTypes";
 import { productCategoriesApi } from "../../api/productCategories";
 import { coloursApi } from "../../api/colours";
+import { fileTypesApi } from "../../api/assets";
+import type { FileType } from "../../api/types";
 import { useGuard } from "../../hooks/useUnsavedChangesGuard";
 import { materialUnitsApi } from "../../api/materialUnits";
 import { useMaterialUnits } from "../../hooks/useMaterialUnits";
@@ -21,7 +23,8 @@ type ListId =
   | "material-categories"
   | "material-units"
   | "product-categories"
-  | "colours";
+  | "colours"
+  | "file-types";
 
 interface ListDef {
   id: ListId;
@@ -309,6 +312,39 @@ export function ListsMasterDetail() {
               style={{ backgroundColor: (row as { hex_code?: string }).hex_code ?? "transparent" }}
             />
           )}
+        />
+      ),
+    },
+    {
+      id: "file-types",
+      label: "File types",
+      navDescription: "The sections on a product's Assets tab.",
+      queryKey: ["file-types"],
+      list: fileTypesApi.list,
+      render: () => (
+        <ReferenceDataTable<FileType>
+          title="File types"
+          description={
+            <>
+              The kinds of file a product can hold, each a section on its Assets tab. Turn on Show on every
+              product for the ones you nearly always use; add the others product by product.{" "}
+              <HelpLink doc="product-files">About product files</HelpLink>
+            </>
+          }
+          segment="file-types"
+          queryKey={["file-types"]}
+          api={{
+            list: fileTypesApi.list,
+            create: fileTypesApi.findOrCreate,
+            update: fileTypesApi.update,
+            remove: fileTypesApi.remove,
+          }}
+          fields={[
+            { key: "name", label: "Name" },
+            { key: "on_by_default", label: "Show on every product", type: "checkbox" },
+          ]}
+          usageLabel={(n) => `${n} file${n === 1 ? "" : "s"}`}
+          isBuiltIn={(row) => row.is_images}
         />
       ),
     },

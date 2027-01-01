@@ -64,6 +64,8 @@ go into one, and how much of each.
 3. If it comes in options (sizes, colours, scents), add them on the **Variants** tab. Each
    variant can change the recipe — a large candle uses more wax.
 4. If this product ships in different packaging from your usual, change its kitting BOM.
+5. Optionally, keep its photos, assembly guides and other files on the **Assets** tab. See
+   [Product files](product-files.md).
 
 ### Importing a whole catalogue
 

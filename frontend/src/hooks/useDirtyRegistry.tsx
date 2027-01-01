@@ -18,7 +18,8 @@ import { createContext, useContext, useEffect, useMemo, useRef, useSyncExternalS
  *   bom / kitting-bom / bundle-items         the Bill of Materials tab's editors
  *   variant-attributes                       Generate variants form
  *   stock/build, stock/adjust                Stock tab's two command forms
- *   assets/${assetType}                      Asset URL import fields
+ *   assets/images                            Asset URL import field
+ *   assets/new-file-type                     New file type name on the Assets tab
  *   stores/${platform}/listing-setup         Stores tab's per-platform listing copy + profile
  *   pricing/product                          product-mode price form
  *   pricing/group-${attributeValue}          variable-mode group forms
