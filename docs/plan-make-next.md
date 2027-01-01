@@ -44,7 +44,7 @@ The first target is Bambu Lab P2S and H2D. Nothing in stage 1 assumes 3D printin
 | Dispatch deadline | `Order.ship_by_date`, where the marketplace provides one |
 | Recording made and failed units | `Build.qty_built` / `qty_failed`, `BuildFailedConsumption` (`services/builds.py`) |
 | Print failures burn filament, not hardware | `MaterialCategory.consumed_on_failed_build` |
-| Files on a product or one variation | `ProductAsset` (`threemf`, `gcode`). Stored, never read. |
+| Files on a product or one variation | `ProductAsset` under user-defined file types (`AssetFileType`, e.g. 3MF, GCODE). Stored, never read. |
 | Materials per variation | Base BOM plus `ProductVariantMaterial` overrides |
 | Phone view | See `docs/help/phone-and-tablet.md` |
 
@@ -97,7 +97,8 @@ Quantity = owed + target shortfall − free finished stock − awaiting finishin
 **To finish list** — units awaiting finishing, the orders waiting on them, and the finishing
 materials to gather.
 
-Both print cleanly and work on a phone.
+Both print cleanly and work on a phone. The printed Make list has blank **Made** and **Failed**
+columns to record from afterwards. The first Make list (orders only) has no print times.
 
 ---
 
@@ -111,6 +112,9 @@ colours has 20 variations and needs 4 files.
 The variation's materials decide the colours. `ProductAsset` attaches to one variation or the whole
 product today, so this needs a link by attribute values. One variation can still have its own file
 where it is an exception.
+
+Print files attach through the user's file types; a sliced file is recognised by its `.gcode.3mf`
+name, whichever type holds it.
 
 A product's print is a list of plates. Each plate records:
 

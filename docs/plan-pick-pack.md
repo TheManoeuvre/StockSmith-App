@@ -1,17 +1,15 @@
-# Plan — Pick list, pack list and box stickers
+# Plan — Pick list and pack list
 
 Written 2026-11-26 against 0.29.x, straight after storage locations (PR #316) landed. Revised
 2026-12-27 against 0.31.0 to add a phone view, and 2026-12-28 against 0.32.0: **the first build is
 the pick list only**, picking now moves stock to Awaiting Orders, and location order becomes manual.
-Pack list and stickers (§5–§7) are later. **The pick list is built; the rest is a plan.** Buyer names are deliberately out of the first build (§7).
+The pack list (§5) is designed, not built; box stickers were dropped 2027-01-01. **The pick list is built; the rest is a plan.** Buyer names are deliberately out of the first build (§7).
 
-Today there is nothing between "this order is ready to ship" and "it's in a box". This plan adds
-three outputs that close that gap, all driven from a selection of ready-to-ship orders:
+Today there is nothing between "this order is ready to ship" and "it's in a box". This plan adds two outputs that close that gap, all driven from a selection of ready-to-ship orders:
 
 1. a **pick list** — what to take off the shelves, grouped by location, totals across orders;
 2. a **pack list** — the same detail, one page per order, with multi-quantity lines made obvious
    and the box named;
-3. a **box sticker** — order number and "box 1 of 2", printed on the existing label printer.
 
 The pick list can be printed or worked through on a phone (§4.6).
 
@@ -23,9 +21,9 @@ The pick list can be printed or worked through on a phone (§4.6).
 |---|---|---|
 | Does the pick list include packaging (boxes, mailers)? | **Yes** (2026-11-26) | Kitting materials are summed across the selected orders and placed by location like products. |
 | Items stored in several places? | **Show the primary place and its quantity; add a secondary place only when the primary can't cover the total** (2026-11-26) | A new placement-aware allocation step (§4.2), not just "primary location". |
-| Do boxes get one sticker each? | **Yes — "box 1 of N"** (2026-11-26) | N comes from the confirmed boxes (§5). |
+| ~~Do boxes get one sticker each?~~ (stickers dropped 2027-01-01) | **Yes — "box 1 of N"** (2026-11-26) | N comes from the confirmed boxes (§5). |
 | Multi-box orders | **Must be confirmed before they can be picked, packed or stickered** (2026-11-26) | Builds on the existing box check (§5). |
-| Sticker printer | **The existing label printer** (2026-11-26) | Reuses `BarcodeLabel` / Settings › Labels sizes. |
+| ~~Sticker printer~~ (dropped) | **The existing label printer** (2026-11-26) | Reuses `BarcodeLabel` / Settings › Labels sizes. |
 | Buyer name on printouts | **Ideally every storefront, pending terms. Not in the first build** (2026-11-26) | §7 holds the design and the gate. |
 | Paper or phone? | **Both: a print option and a mobile view** (2026-12-27) | One server calculation feeds both (§4.6). Depends on phone access (§2.1). |
 | Save the selection and ticks? | **Yes, as a pick run** (2026-12-27) | The phone can open what was chosen on the PC (§4.6). |
@@ -234,7 +232,7 @@ not layout.
    is where the risk is.
 3. **Pick list on screen and A4 print**, with selection on Orders. Built 2026-12-28.
 4. **Phone picking**, with "Pick ready orders". Built 2026-12-28.
-5. Later: pack list, box stickers, then buyer name (only after the §7 gate).
+5. Next: pack list, on paper and phone. Later: buyer name (only after the §7 gate).
 
 ---
 
