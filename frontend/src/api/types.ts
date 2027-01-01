@@ -13,7 +13,23 @@ export interface MaterialUnitRow {
   sort_order: number;
   usage_count: number;
 }
-export type AssetType = "main_image" | "listing_image" | "step" | "threemf" | "gcode";
+export type AssetType = "main_image" | "listing_image" | "file";
+
+/** A section on a product's Assets tab. The one `is_images` type is built in; its files are the
+ *  `listing_image` assets. Every other type's files are `file` assets naming it. */
+export interface FileType {
+  id: number;
+  name: string;
+  is_images: boolean;
+  /** Whether products show this section without having chosen it. */
+  on_by_default: boolean;
+  /** Files held: across every product, or just this one on a `ProductFileType`. */
+  usage_count: number;
+}
+
+export interface ProductFileType extends FileType {
+  shown: boolean;
+}
 /** Time-to-stockout urgency from services/forecasting.py. "ok" only appears where the
  *  caller asked for every material (the materials list/detail), not on the dashboard. */
 export type StockoutStatus = "critical" | "warning" | "insufficient_data" | "ok";
@@ -1018,9 +1034,11 @@ export interface Asset {
   product_id: number;
   variant_id: number | null;
   asset_type: AssetType;
+  /** Set only when asset_type is "file". */
+  file_type_id: number | null;
   file_path: string;
   original_filename: string;
-  /** Pixel size for image asset types; null for CAD/gcode and image rows predating the
+  /** Pixel size for image asset types; null for other files and image rows predating the
    *  columns (backfilled by scripts/backfill_asset_dimensions.py). */
   width_px: number | null;
   height_px: number | null;

@@ -11,6 +11,7 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.asset import AssetFileType
 from app.models.backup_settings import BackupSettings
 from app.models.general_settings import CurrencyCode, GeneralSettings
 from app.models.material_category import MaterialCategory
@@ -212,6 +213,17 @@ async def _ensure_material_units(session: AsyncSession) -> None:
         session.add(MaterialUnitRow(**row))
 
 
+async def _ensure_file_types(session: AsyncSession) -> None:
+    """Images and Assembly guides, into a database with no file types (the migration seeds its
+    own copy; this covers create_all test databases). Guarded on the table being empty, and
+    Images can't be deleted, so a removed "Assembly guides" stays removed."""
+    existing = await session.execute(select(AssetFileType.id).limit(1))
+    if existing.first() is not None:
+        return
+    session.add(AssetFileType(name="Images", is_images=True, on_by_default=True))
+    session.add(AssetFileType(name="Assembly guides", on_by_default=True))
+
+
 async def _ensure_shipping_profiles(session: AsyncSession) -> None:
     """Seed the Royal Mail starter set into a brand-new install only: no shipping profiles, and no
     business type chosen yet (existing installs were stamped with one by migration d2e7a4c19f60,
@@ -238,4 +250,5 @@ async def ensure_seed_data(session: AsyncSession) -> None:
     await _ensure_material_units(session)
     await _ensure_material_categories(session)
     await _ensure_shipping_profiles(session)
+    await _ensure_file_types(session)
     await session.commit()

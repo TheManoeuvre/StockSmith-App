@@ -21,6 +21,8 @@ These pages are also built into the app: open **Help** at the bottom of the side
 - [Picking orders](picking.md) — a pick list in walk order, on screen, on paper or on a phone.
 - [Material categories](material-categories.md) — what each category setting does, and how to
   add your own.
+- [Product files](product-files.md) — images, assembly guides and your own file types on a
+  product's Assets tab.
 
 ## Stores
 

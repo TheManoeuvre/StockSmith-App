@@ -6,7 +6,7 @@ from app.models.abc_classification import (
     ProductCategoryABC,
 )
 from app.models.allocation_event import AllocationEvent, AllocationEventType
-from app.models.asset import AssetType, ProductAsset
+from app.models.asset import AssetFileType, AssetType, ProductAsset, ProductFileType
 from app.models.attribute_value_code import ProductAttributeValueCode
 from app.models.backup_settings import BackupSettings
 from app.models.base import Base
@@ -139,7 +139,9 @@ __all__ = [
     "ProductStockEvent",
     "ProductStockEventType",
     "ProductAsset",
+    "AssetFileType",
     "AssetType",
+    "ProductFileType",
     "Listing",
     "ListingPlatform",
     "Order",
