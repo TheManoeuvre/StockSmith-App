@@ -160,7 +160,7 @@ must be on. Printing stays on the computer.
 
 ---
 
-## 5. Pack list and box stickers
+## 5. Pack list
 
 ### 5.1 Pack list (one page per order)
 
@@ -178,34 +178,20 @@ For the person packing, not for the buyer: it does not go in the parcel.
 
 ### 5.2 Boxes and the "must be resolved" rule
 
-The box check already holds back an order whose items point at two or more different boxes until
-a person confirms which were used. This plan makes it a gate for the new printouts too:
+The box check already holds back an order whose items point at two or more different boxes until a
+person confirms which were used. The pack list keeps that gate: such an order is **not selectable**,
+with the reason shown and a link to its Box check panel.
 
-- An order with an unresolved box check is **not selectable**, with the reason shown and a link
-  to its Box check panel.
-- Number of stickers **N = the sum of confirmed box quantities** (one box type, quantity 2 →
-  2 stickers; two different boxes → 2). An order with no box-category packaging at all gets 1.
-- Change the confirmed boxes later and the existing signature mechanism already forces a fresh
-  confirmation; the stickers simply follow it.
+### 5.3 Screens (designed 2027-01-01)
 
-### 5.3 Sticker
+- **Computer:** on Orders, tick the ready orders and **Print pack list**. One A4 page per order,
+  soonest ship-by first, with a tick box per line.
+- **Phone:** one order at a time: box to use, then the lines. **Packed · next order** is available
+  once every line is ticked. Like picking, this does not change the order's status.
 
-- Same label printer and size presets as location labels. Contents: **order number large**,
-  "Box 1 of 2", platform in small text, and a barcode of the order number so it can be scanned
-  later (the location barcodes already set that precedent).
-- Which number? Two exist: StockSmith's own order id (short) and the marketplace's reference
-  (long). **Recommendation:** print the StockSmith id large and the marketplace reference small.
-  The id is also what the pack list and order page lead with, so all three agree.
+## 6. Box stickers — dropped
 
----
-
-## 6. Why the sticker isn't tied to the shipping label
-
-The request was to print the sticker when the shipping label is printed. StockSmith has **no
-shipping-label feature** — labels are bought in Etsy's and eBay's own tools, and shipping
-automation was parked on purpose (`roadmap.md`, `plan-marketplace-integrations.md` §2). So the
-sticker prints with the pack list, from the same batch, a few seconds before the label comes out
-of the other printer. Same result at the desk; no integration needed.
+Dropped 2027-01-01 at the user's request. Order numbers go on the pack list only.
 
 ---
 
