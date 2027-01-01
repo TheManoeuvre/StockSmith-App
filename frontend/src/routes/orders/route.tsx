@@ -26,6 +26,8 @@ import { PLATFORM_COLORS, PLATFORM_LABELS } from "../../lib/platforms";
 import { decodeHtmlEntities } from "../../lib/personalization";
 import { HelpLink } from "../../components/help/HelpLink";
 import { PAGE_HELP } from "../../lib/help";
+import { usePacking } from "../../components/packing/usePacking";
+import { canPack, isPacked } from "../../lib/packing";
 import { EmptyState } from "../../components/common/EmptyState";
 import { OpenPickLists, useOrderPicking } from "../../components/picking/OrderPicking";
 import { ALREADY_PICKED } from "../../api/pickRuns";
@@ -193,6 +195,7 @@ function OrdersListContent() {
   const picking = useOrderPicking(tab === "awaiting");
   const [chosen, setChosen] = useState<Set<number>>(new Set());
   const selectable = tab === "awaiting" && picking.readiness?.ready != null;
+  const packing = usePacking();
   const toggleChosen = (id: number) =>
     setChosen((current) => {
       const next = new Set(current);
@@ -219,10 +222,11 @@ function OrdersListContent() {
     <OrderRow
       key={order.id}
       order={order}
-      onOpen={() =>
+      onOpen={(panelTab) =>
         navigate({
           to: "/orders/$orderId",
           params: { orderId: String(order.id) },
+          search: panelTab ? { tab: panelTab } : {},
         })
       }
       onAction={(kind) => actionMutation.mutate({ id: order.id, kind })}
@@ -232,11 +236,19 @@ function OrdersListContent() {
               chosen: chosen.has(order.id),
               reason: picking.readiness?.excluded?.[order.id],
               toggle: () => toggleChosen(order.id),
+              packable: canPack(order),
             }
           : undefined
       }
     />
   );
+
+  // A selection can hold orders to pick, to pack or both; each button takes the ones it can.
+  const chosenIds = [...chosen];
+  const toPick = chosenIds.filter((id) => picking.readiness?.excluded?.[id] == null);
+  const chosenRows = rows.filter((o) => chosen.has(o.id));
+  const allPacked = chosenRows.length > 0 && chosenRows.every(isPacked);
+  const barButton = "rounded bg-white px-3 py-1.5 font-semibold text-slate-900 disabled:opacity-50";
 
   return (
     <div className="flex flex-col gap-4">
@@ -312,23 +324,55 @@ function OrdersListContent() {
       {tab === "awaiting" && <OpenPickLists runs={picking.runs} />}
       {picking.create.error && <p className="text-sm text-red-600">{(picking.create.error as Error).message}</p>}
       {chosen.size > 0 && (
-        <div className="flex items-center gap-3 rounded-lg bg-slate-900 px-3.5 py-2 text-sm text-white">
+        <div className="flex flex-wrap items-center gap-3 rounded-lg bg-slate-900 px-3.5 py-2 text-sm text-white">
           <strong className="mr-auto">
             {chosen.size} order{chosen.size === 1 ? "" : "s"} selected
           </strong>
           <button
             type="button"
-            disabled={picking.create.isPending}
-            onClick={() => picking.create.mutate([...chosen])}
-            className="rounded bg-white px-3 py-1.5 font-semibold text-slate-900"
+            disabled={picking.create.isPending || toPick.length === 0}
+            onClick={() => picking.create.mutate(toPick)}
+            className={barButton}
           >
             Create pick list
+          </button>
+          <button
+            type="button"
+            disabled={packing.printList.isPending}
+            onClick={() => packing.printList.mutate({ ids: chosenIds, mode: "pages" })}
+            className={barButton}
+          >
+            Print pack pages
+          </button>
+          <button
+            type="button"
+            disabled={packing.printList.isPending}
+            onClick={() => packing.printList.mutate({ ids: chosenIds, mode: "compact" })}
+            className={barButton}
+          >
+            Print compact sheet
+          </button>
+          <button
+            type="button"
+            disabled={packing.pack.isPending}
+            onClick={() => packing.pack.mutate({ ids: chosenIds, packed: !allPacked })}
+            className={barButton}
+          >
+            {allPacked ? "Undo packed" : "Mark packed"}
           </button>
           <button type="button" onClick={() => setChosen(new Set())} className="rounded px-2 py-1.5">
             Clear
           </button>
         </div>
       )}
+
+      {packing.error && <p className="text-sm text-red-600">{(packing.error as Error).message}</p>}
+      {packing.problems.length > 0 && (
+        <p role="alert" className="text-sm text-amber-700">
+          {packing.problems.join(" ")}
+        </p>
+      )}
+      {packing.sheet}
 
       {noOrdersAtAll && (
         <EmptyState
@@ -350,7 +394,7 @@ function OrdersListContent() {
       <table className="w-full border-collapse overflow-hidden rounded-lg bg-white text-left text-[12.5px] shadow-sm">
         <thead>
           <tr className="border-b border-slate-200 bg-slate-50/60">
-            {selectable && <Th>Pick</Th>}
+            {selectable && <Th>Select</Th>}
             <Th>Order</Th>
             <Th>Channel</Th>
             <Th>Due</Th>
@@ -418,8 +462,8 @@ function OrderRow({
   pick,
 }: {
   order: Order;
-  pick?: { chosen: boolean; reason: string | undefined; toggle: () => void };
-  onOpen: () => void;
+  pick?: { chosen: boolean; reason: string | undefined; toggle: () => void; packable: boolean };
+  onOpen: (panelTab?: "pack") => void;
   onAction: (kind: "allocate" | "ship") => void;
 }) {
   const fulfilment = orderFulfilment(order);
@@ -455,9 +499,9 @@ function OrderRow({
               type="checkbox"
               className="h-4 w-4"
               checked={pick.chosen}
-              disabled={pick.reason != null && pick.reason !== ALREADY_PICKED && !pick.chosen}
+              disabled={pick.reason != null && pick.reason !== ALREADY_PICKED && !pick.packable && !pick.chosen}
               onChange={pick.toggle}
-              aria-label={`Pick order ${order.external_order_id ?? order.id}`}
+              aria-label={`Select order ${order.external_order_id ?? order.id}`}
             />
           </label>
         </td>
@@ -539,7 +583,7 @@ function OrderRow({
           <span className="h-1.5 w-1.5 rounded-full bg-current" />
           {fulfilment.label}
         </span>
-        {pick?.reason && (pick.reason === ALREADY_PICKED || pick.reason.startsWith("On pick list") || fulfilment.label === "Ready to ship") && (
+        {pick?.reason && (pick.reason === ALREADY_PICKED || pick.reason.startsWith("On pick list") || fulfilment.label === "Awaiting packing") && (
           <div className="text-[11px] text-amber-700">{pick.reason}</div>
         )}
         {fulfilment.detail && (
@@ -574,8 +618,10 @@ function OrderRow({
         {fulfilment.action && (
           <button
             onClick={() => {
-              if (fulfilment.action!.kind === "open") onOpen();
-              else onAction(fulfilment.action!.kind);
+              const { kind } = fulfilment.action!;
+              if (kind === "open") onOpen();
+              else if (kind === "pack") onOpen("pack");
+              else onAction(kind);
             }}
             className="rounded border border-slate-300 px-2.5 py-1 text-[11.5px] font-semibold hover:bg-slate-50"
           >

@@ -1,4 +1,5 @@
 import type { Order } from "../api/types";
+import { canPack, isPacked } from "./packing";
 
 /**
  * The date that actually matters for "when must this be dealt with by" — decided
@@ -20,7 +21,7 @@ export interface OrderFulfilment {
   /** The one-line explanation under the label. */
   detail: string;
   /** The inline action the row offers, if any. "open" just opens the slide-over. */
-  action?: { label: string; kind: "allocate" | "ship" | "open" };
+  action?: { label: string; kind: "allocate" | "ship" | "pack" | "open" };
   /** Set only when shipped and the marketplace reported a tracking number — lets the
    * Fulfilment column render a copy-to-clipboard button next to it. */
   trackingNumber?: string;
@@ -86,11 +87,16 @@ export function orderFulfilment(order: Order): OrderFulfilment {
   const allocated = order.lines.reduce((sum, l) => sum + l.allocated_qty, 0);
 
   if (order.lines.length > 0 && order.lines.every((l) => l.allocated_qty >= l.ordered_qty)) {
+    const detail = order.box_label ?? "All units allocated";
+    if (isPacked(order)) {
+      return { label: "Packed", toneClass: "text-violet-700", detail, action: { label: "Ship", kind: "ship" } };
+    }
     return {
-      label: "Ready to ship",
+      label: "Awaiting packing",
       toneClass: "text-emerald-700",
-      detail: "All units allocated",
-      action: { label: "Ship", kind: "ship" },
+      detail,
+      // An order that can't be packed yet (box check) still offers Ship, which explains why not.
+      action: canPack(order) ? { label: "Pack", kind: "pack" } : { label: "Ship", kind: "ship" },
     };
   }
   if (allocated > 0) {

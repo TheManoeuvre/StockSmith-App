@@ -3,7 +3,7 @@
 Written 2026-11-26 against 0.29.x, straight after storage locations (PR #316) landed. Revised
 2026-12-27 against 0.31.0 to add a phone view, and 2026-12-28 against 0.32.0: **the first build is
 the pick list only**, picking now moves stock to Awaiting Orders, and location order becomes manual.
-The pack list (§5) is designed, not built; box stickers were dropped 2027-01-01. **The pick list is built; the rest is a plan.** Buyer names are deliberately out of the first build (§7).
+The pack list and Packed status (§5) were built 2027-01-01; box stickers were dropped 2027-01-01. **Buyer photo thumbnails print on the pages and compact sheet.** Buyer names are deliberately out of the first build (§7).
 
 Today there is nothing between "this order is ready to ship" and "it's in a box". This plan adds two outputs that close that gap, all driven from a selection of ready-to-ship orders:
 
@@ -180,7 +180,7 @@ The box check already holds back an order whose items point at two or more diffe
 person confirms which were used. The pack list keeps that gate: such an order is **not selectable**,
 with the reason shown and a link to its Box check panel.
 
-### 5.3 Screens (designed 2027-01-01)
+### 5.3 Screens (built 2027-01-01)
 
 Packing lives inside **Orders**. There is no separate Pack page.
 

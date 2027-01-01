@@ -14,12 +14,17 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Packing.** A fully allocated order now reads **Awaiting packing**, and you can mark it
+  **Packed** from the order, from a selection on the Orders page, or from **Packing** on your phone.
+  It's optional. Print a page per order, or one compact sheet for the bench.
 - **Your own file types on a product's Assets tab.** Add patterns, recipes, 3MF files or anything
   else, from the tab itself or under **Settings › Lists › File types**, and choose which products
   have which.
 
 ### Changed
 
+- Orders awaiting shipment are now listed packed first, then awaiting packing, then the rest,
+  each soonest due first. "Ready to ship" is now "Awaiting packing".
 - A product's Assets tab now starts with **Images** and **Assembly guides**. The fixed STEP, 3MF
   and G-code sections are gone: any files you had there are kept, under file types of the same
   names, on the products that had them.

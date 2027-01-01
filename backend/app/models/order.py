@@ -162,6 +162,9 @@ class Order(Base):
     # marketplace" filter).
     marketplace_shipped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
+    # Set when someone marks the order packed (services/packing.py). Cleared if its items change.
+    packed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
     lines: Mapped[list["OrderLine"]] = relationship(back_populates="order", cascade="all, delete-orphan")
     shipping_profile: Mapped["ShippingProfile | None"] = relationship()
     # Parcels sent after the original shipment and the marketplace label purchases behind

@@ -16,6 +16,7 @@ import { Route as LocationLabelsRouteImport } from './routes/location-labels'
 import { Route as LocationsRouteImport } from './routes/locations'
 import { Route as MaterialsRouteRouteImport } from './routes/materials/route'
 import { Route as OrdersRouteRouteImport } from './routes/orders/route'
+import { Route as PackRouteImport } from './routes/pack'
 import { Route as ProductsRouteRouteImport } from './routes/products/route'
 import { Route as PurchasesRouteRouteImport } from './routes/purchases/route'
 import { Route as SettingsRouteImport } from './routes/settings'
@@ -75,6 +76,11 @@ const MaterialsRouteRoute = MaterialsRouteRouteImport.update({
 const OrdersRouteRoute = OrdersRouteRouteImport.update({
   id: '/orders',
   path: '/orders',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PackRoute = PackRouteImport.update({
+  id: '/pack',
+  path: '/pack',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProductsRouteRoute = ProductsRouteRouteImport.update({
@@ -214,6 +220,7 @@ export interface FileRoutesByFullPath {
   '/insights': typeof InsightsRoute
   '/location-labels': typeof LocationLabelsRoute
   '/locations': typeof LocationsRoute
+  '/pack': typeof PackRoute
   '/settings': typeof SettingsRoute
   '/top-ups': typeof TopUpsRoute
   '/dev/bom-preview': typeof DevBomPreviewRoute
@@ -243,6 +250,7 @@ export interface FileRoutesByTo {
   '/insights': typeof InsightsRoute
   '/location-labels': typeof LocationLabelsRoute
   '/locations': typeof LocationsRoute
+  '/pack': typeof PackRoute
   '/settings': typeof SettingsRoute
   '/top-ups': typeof TopUpsRoute
   '/dev/bom-preview': typeof DevBomPreviewRoute
@@ -278,6 +286,7 @@ export interface FileRoutesById {
   '/insights': typeof InsightsRoute
   '/location-labels': typeof LocationLabelsRoute
   '/locations': typeof LocationsRoute
+  '/pack': typeof PackRoute
   '/settings': typeof SettingsRoute
   '/top-ups': typeof TopUpsRoute
   '/dev/bom-preview': typeof DevBomPreviewRoute
@@ -314,6 +323,7 @@ export interface FileRouteTypes {
     | '/insights'
     | '/location-labels'
     | '/locations'
+    | '/pack'
     | '/settings'
     | '/top-ups'
     | '/dev/bom-preview'
@@ -343,6 +353,7 @@ export interface FileRouteTypes {
     | '/insights'
     | '/location-labels'
     | '/locations'
+    | '/pack'
     | '/settings'
     | '/top-ups'
     | '/dev/bom-preview'
@@ -377,6 +388,7 @@ export interface FileRouteTypes {
     | '/insights'
     | '/location-labels'
     | '/locations'
+    | '/pack'
     | '/settings'
     | '/top-ups'
     | '/dev/bom-preview'
@@ -412,6 +424,7 @@ export interface RootRouteChildren {
   InsightsRoute: typeof InsightsRoute
   LocationLabelsRoute: typeof LocationLabelsRoute
   LocationsRoute: typeof LocationsRoute
+  PackRoute: typeof PackRoute
   SettingsRoute: typeof SettingsRoute
   TopUpsRoute: typeof TopUpsRoute
   DevBomPreviewRoute: typeof DevBomPreviewRoute
@@ -472,6 +485,13 @@ declare module '@tanstack/react-router' {
       path: '/orders'
       fullPath: '/orders'
       preLoaderRoute: typeof OrdersRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pack': {
+      id: '/pack'
+      path: '/pack'
+      fullPath: '/pack'
+      preLoaderRoute: typeof PackRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/products': {
@@ -739,6 +759,7 @@ const rootRouteChildren: RootRouteChildren = {
   InsightsRoute: InsightsRoute,
   LocationLabelsRoute: LocationLabelsRoute,
   LocationsRoute: LocationsRoute,
+  PackRoute: PackRoute,
   SettingsRoute: SettingsRoute,
   TopUpsRoute: TopUpsRoute,
   DevBomPreviewRoute: DevBomPreviewRoute,

@@ -19,6 +19,7 @@ from app.models.sku_alias import SkuAlias
 from app.models.variant import ProductVariant
 from app.schemas.kitting import OrderKittingOverrideLine, OrderKittingSummary
 from app.schemas.box_check import BoxCheckConfirm, BoxCheckPreview, BoxCheckRead
+from app.schemas.packing import PackListRead, PackRequest, PackResult
 from app.schemas.order import (
     BuildAndAllocateRequest,
     LineBuildPreview,
@@ -46,7 +47,7 @@ from app.schemas.order_parcel import (
     ReplacementParcelUpdate,
 )
 from app.schemas.order_return import CancellationPreview, OrderCancelRequest
-from app.services import allocation, box_check, demand, order_line_build, order_parcels, order_personalisation, order_substitution, returns
+from app.services import allocation, box_check, demand, order_line_build, order_parcels, order_personalisation, order_substitution, packing, returns
 from app.services.notification_alerts import resolve_order_cancellation_pending_alert
 from app.services.order_parcels import ReplacementCosts, get_replacement_costs_by_order
 from app.services.shipping_profiles import resolve_shipping_price_for_platform
@@ -330,6 +331,7 @@ def _serialize_order(
     substitutions: list[OrderLineSubstitution] = (),
     replacement: ReplacementCosts | None = None,
     needs_box_check: bool = False,
+    box_label: str | None = None,
 ) -> OrderRead:
     """kitting_cogs is passed in rather than computed here because it needs a DB round-trip
     and this stays synchronous — list_orders fetches one aggregate for its whole page. Single
@@ -406,6 +408,8 @@ def _serialize_order(
         buyer_note=order.buyer_note,
         order_placed_at=order.order_placed_at,
         shipped_at=order.shipped_at,
+        packed_at=order.packed_at,
+        box_label=box_label,
         ship_by_date=order.ship_by_date,
         cancelled_at=order.cancelled_at,
         notes=order.notes,
@@ -474,8 +478,14 @@ async def _serialize_one(session: AsyncSession, order: Order) -> OrderRead:
     substitutions = await _load_substitutions(session, [line.id for line in order.lines])
     replacement = await get_replacement_costs_by_order(session, [order.id])
     box_flags = await box_check.get_box_check_flags(session, [order])
+    boxes = await packing.box_labels(session, [order])
     return _serialize_order(
-        order, kitting.get(order.id), substitutions, replacement.get(order.id), box_flags.get(order.id, False)
+        order,
+        kitting.get(order.id),
+        substitutions,
+        replacement.get(order.id),
+        box_flags.get(order.id, False),
+        boxes.get(order.id),
     )
 
 
@@ -571,6 +581,15 @@ async def list_orders(
     )
     is_active = Order.status.in_((OrderStatus.pending, OrderStatus.allocated)) | needs_review
     is_terminal = ~is_active
+    # Within the awaiting block: anything to review, then Packed (ready to post), then awaiting
+    # packing, then orders still short of stock.
+    stage = case(
+        (is_terminal, 0),
+        (needs_review, 0),
+        ((Order.status == OrderStatus.allocated) & Order.packed_at.is_not(None), 1),
+        (Order.status == OrderStatus.allocated, 2),
+        else_=3,
+    )
     count_query = select(func.count()).select_from(Order)
     query = (
         select(Order)
@@ -592,6 +611,7 @@ async def list_orders(
         )
         .order_by(
             case((is_terminal, 1), else_=0),
+            stage,
             case((~is_terminal, Order.ship_by_date)).asc().nulls_last(),
             case((~is_terminal, Order.order_placed_at)).asc(),
             case((is_terminal, Order.order_placed_at)).desc(),
@@ -637,6 +657,7 @@ async def list_orders(
     substitutions = await _load_substitutions(session, [line.id for o in orders for line in o.lines])
     replacement_by_order = await get_replacement_costs_by_order(session, [o.id for o in orders])
     box_flags = await box_check.get_box_check_flags(session, orders)
+    boxes = await packing.box_labels(session, orders)
     return OrderPage(
         items=[
             _serialize_order(
@@ -645,11 +666,28 @@ async def list_orders(
                 substitutions,
                 replacement_by_order.get(o.id),
                 box_flags.get(o.id, False),
+                boxes.get(o.id),
             )
             for o in orders
         ],
         total=total or 0,
     )
+
+
+@router.post("/pack", response_model=PackResult)
+async def pack_orders(payload: PackRequest, session: AsyncSession = Depends(get_db)) -> PackResult:
+    """Mark orders packed, or undo it. Optional: shipping never requires it."""
+    done, problems = await packing.set_packed(session, payload.order_ids, payload.packed)
+    return PackResult(order_ids=done, problems=problems)
+
+
+@router.get("/pack-list", response_model=PackListRead)
+async def pack_list(
+    order_id: list[int] | None = Query(None), session: AsyncSession = Depends(get_db)
+) -> PackListRead:
+    """The named orders, or with none named every order that is ready to pack."""
+    orders, problems = await packing.pack_list(session, order_id)
+    return PackListRead(orders=orders, problems=problems)
 
 
 @router.get("/export")

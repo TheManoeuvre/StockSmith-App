@@ -33,13 +33,16 @@ import { OrderShippingForm } from "../../components/orders/OrderShippingForm";
 import { locationsApi } from "../../api/locations";
 import { useLocationTree } from "../../components/locations/useLocations";
 import { pathLabel } from "../../lib/locations";
+import { PackTab } from "../../components/packing/PackTab";
+import { usePacking } from "../../components/packing/usePacking";
+import { canPack, isPacked } from "../../lib/packing";
 import { OrderTimeline } from "../../components/orders/OrderTimeline";
 import { formatMoney } from "../../lib/money";
 import { effectiveDueDate, orderFulfilment } from "../../lib/orderFulfilment";
 import { PLATFORM_COLORS, PLATFORM_LABELS } from "../../lib/platforms";
 import { STATUS_CLASSES, STATUS_LABELS } from "./route";
 
-const TAB_IDS = ["fulfilment", "financials", "shipping", "timeline"] as const;
+const TAB_IDS = ["fulfilment", "pack", "financials", "shipping", "timeline"] as const;
 type TabId = (typeof TAB_IDS)[number];
 
 export const Route = createFileRoute("/orders/$orderId")({
@@ -185,6 +188,8 @@ function OrderDetail() {
     revert: revertNotes,
   });
 
+  const packing = usePacking();
+
   if (!order) {
     return (
       <DetailPanel title="Loading…" onClose={closePanel}>
@@ -202,9 +207,12 @@ function OrderDetail() {
     (l) => l.allocated_qty === 0 && l.shipped_qty === 0,
   );
 
-  const activeTab: TabId = requestedTab ?? "fulfilment";
+  // Pack only exists while there's a parcel to fill; stepping to another order falls back.
+  const packable = order.status === "allocated";
+  const activeTab: TabId = requestedTab && (requestedTab !== "pack" || packable) ? requestedTab : "fulfilment";
   const tabs: TabDef[] = [
     { id: "fulfilment", label: "Fulfilment" },
+    ...(packable ? [{ id: "pack", label: "Pack" }] : []),
     { id: "financials", label: "Financials" },
     { id: "shipping", label: "Shipping" },
     { id: "timeline", label: "Timeline" },
@@ -237,8 +245,8 @@ function OrderDetail() {
       onPrev={prevId ? goPrev : undefined}
       onNext={nextId ? goNext : undefined}
       headerExtra={
-        <Badge className={STATUS_CLASSES[order.status]}>
-          {STATUS_LABELS[order.status]}
+        <Badge className={isPacked(order) ? "bg-violet-100 text-violet-800" : STATUS_CLASSES[order.status]}>
+          {isPacked(order) ? "Packed" : packable ? "Awaiting packing" : STATUS_LABELS[order.status]}
         </Badge>
       }
       footer={
@@ -252,6 +260,19 @@ function OrderDetail() {
                   className="rounded border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-50"
                 >
                   Allocate
+                </button>
+              )}
+              {(isPacked(order) || canPack(order)) && (
+                <button
+                  onClick={() => packing.pack.mutate({ ids: [order.id], packed: !isPacked(order) })}
+                  disabled={packing.pack.isPending}
+                  className={
+                    isPacked(order)
+                      ? "rounded border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-50"
+                      : "rounded bg-slate-900 px-3 py-1.5 text-sm text-white disabled:opacity-50"
+                  }
+                >
+                  {isPacked(order) ? "Undo packed" : "Mark packed"}
                 </button>
               )}
               {canShip && (
@@ -470,6 +491,8 @@ function OrderDetail() {
             />
           </>
         )}
+
+        {activeTab === "pack" && <PackTab order={order} />}
 
         {activeTab === "financials" && <OrderFinancialsPanel order={order} />}
 

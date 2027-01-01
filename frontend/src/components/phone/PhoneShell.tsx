@@ -14,6 +14,7 @@ import { PhonePicking } from "../picking/PhonePicking";
 import { SampleWorkspaceBanner } from "../onboarding/SampleWorkspace";
 import { PhoneMaterialDetail, PhoneMaterials, START_FILTERS } from "./PhoneMaterials";
 import { isOpen, isOverdue, PhonePurchaseDetail, PhonePurchases } from "./PhonePurchases";
+import { PackingCard, PhonePacking } from "./PhonePacking";
 import { CopyConnectionLink } from "./CopyConnectionLink";
 import { MAX_SIZE, SuggestionCard } from "./SuggestionCard";
 
@@ -38,6 +39,7 @@ export function PhoneShell() {
   if (path === "/materials") return <PhoneMaterials filters={filters} onFilters={setFilters} />;
   const material = /^\/materials\/(\d+)$/.exec(path);
   if (material) return <PhoneMaterialDetail id={Number(material[1])} />;
+  if (path === "/pack") return <PhonePacking />;
   if (path === "/purchases") return <PhonePurchases />;
   const purchase = /^\/purchases\/(\d+)$/.exec(path);
   if (purchase) return <PhonePurchaseDetail key={purchase[1]} id={Number(purchase[1])} />;
@@ -92,6 +94,7 @@ function PhoneHome() {
         )}
         {error && <ErrorBanner error={error} />}
         {!takes && !error && <p className="text-slate-500">Loading…</p>}
+        <PackingCard />
         <MaterialsCard />
         <PurchasesCard />
         <div

@@ -18,7 +18,7 @@ These pages are also built into the app: open **Help** at the bottom of the side
   failed run.
 - [Locations](locations.md) — where your stock is kept: nesting, ranges, moves, and stock that
   follows itself.
-- [Picking orders](picking.md) — a pick list in walk order, on screen, on paper or on a phone.
+- [Picking and packing orders](picking.md) — a pick list in walk order, and marking and printing what goes in each parcel.
 - [Material categories](material-categories.md) — what each category setting does, and how to
   add your own.
 - [Product files](product-files.md) — images, assembly guides and your own file types on a

@@ -1,4 +1,4 @@
-# Picking orders
+# Picking and packing orders
 
 A pick list is everything to collect for a set of orders, in the order you walk past it: the
 products and the packaging, with the place each is kept. Ticking a line records that you've moved
@@ -26,7 +26,7 @@ See [connecting a device](phone-and-tablet.md#connect-a-device).
 An order can be on only one unfinished list at a time. If you made a list by mistake, finish it.
 
 An order can't be picked until it is fully allocated and every item is mapped to a product. One
-that uses more than one parcel box needs its box check confirmed first, and one with a
+that uses more than one parcel box needs its box check confirmed first, one marked packed is left out, and one with a
 cancellation waiting for review is left out, as is one your store already shows as shipped. The
 Orders page says why beside an order that looks ready but can't be chosen.
 
@@ -60,3 +60,34 @@ new list. Ship each order as usual: shipping takes the stock from Awaiting Order
 
 If an order is cancelled after you've picked it, **Top-ups** on the Locations page lists what is no
 longer needed in Awaiting Orders.
+
+## Pack the parcels
+
+Once an order is fully allocated it reads **Awaiting packing**. Marking it **Packed** is optional:
+you can ship without it, and an order your store reports as shipped moves on as usual.
+
+On the computer, in **Orders**:
+
+- Press **Pack** on an order to see its box and items, tick them off as they go in, then
+  **Mark packed**. The arrows at the top step to the next order.
+- Or tick several orders and choose **Mark packed**.
+
+Packed orders are listed first on **Awaiting shipment**, then those awaiting packing, then the
+rest. **Undo packed** reverses it, and it clears by itself if the order's items change.
+
+On a phone or tablet, open **Packing** on the home screen: one order at a time, soonest due first.
+
+### Print a pack list
+
+Tick the orders, then:
+
+- **Print pack pages**: a page per order, with the order number, box, items and any
+  personalisation.
+- **Print compact sheet**: all the orders together, with tick boxes, to keep on your bench.
+
+Neither shows the buyer's name or address, and ticks on paper don't reach StockSmith. The paper
+size is the one you last chose on a pick list.
+
+The box shown comes from the order's packaging: materials in a
+[category](material-categories.md) that is checked for box duplicates.
+

@@ -171,6 +171,10 @@ class OrderRead(BaseModel):
     buyer_note: str | None
     order_placed_at: datetime
     shipped_at: datetime | None
+    # Only meaningful while status is `allocated`: see services/packing.py.
+    packed_at: datetime | None = None
+    # What to pack a fully allocated order in, e.g. "Small box × 1".
+    box_label: str | None = None
     ship_by_date: datetime | None = None
     # Collect vs. delivery, and the collect-by date for a collect order — currently only
     # ever set for Square orders (see app.models.order.OrderFulfilmentMethod). Null for

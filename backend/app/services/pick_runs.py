@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.kitting import DefaultKittingMaterial, OrderKittingAllocation
 from app.models.material import Material
-from app.models.order import Order, OrderLine
+from app.models.order import Order, OrderLine, OrderStatus
 from app.models.pick_run import PickLineState, PickRun, PickRunLine, PickRunOrder
 from app.models.product import Product
 from app.models.variant import ProductVariant
@@ -51,6 +51,8 @@ async def _lines_of(session: AsyncSession, order_ids) -> dict[int, list[OrderLin
 async def _why_not(session: AsyncSession, order: Order, lines: list[OrderLine], flagged: set[int]) -> str | None:
     if order.status not in box_check.ACTIVE_STATUSES:
         return f"It has been {order.status.value}."
+    if order.packed_at is not None and order.status == OrderStatus.allocated:
+        return "Already packed."
     if order.pending_marketplace_cancellation:
         return "Cancellation waiting for review."
     if order.marketplace_shipped_at is not None:

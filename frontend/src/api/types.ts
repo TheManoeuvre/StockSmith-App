@@ -1332,6 +1332,10 @@ export interface Order {
   buyer_note: string | null;
   order_placed_at: string;
   shipped_at: string | null;
+  // The optional Packed step, only meaningful while status is "allocated" (lib/packing).
+  packed_at?: string | null;
+  // What to pack a fully allocated order in, e.g. "Small box × 1".
+  box_label?: string | null;
   // The marketplace's own fulfillment deadline (Etsy expected_ship_date / eBay
   // shipByDate). Null for manual orders and for any synced order the marketplace
   // didn't report one for.
