@@ -130,6 +130,10 @@ copies on a plate, several colours, both H2D nozzles) before building the reader
 
 Per printer: what to load into which slot, then the jobs in order.
 
+In the app the queue is a **timeline**: a lane per printer on a computer, a vertical list on a
+phone. Quiet hours are shaded and their start marked. Held starts, filament swaps and finished
+prints waiting on the plate are shown as their own blocks.
+
 ### Working hours
 
 1. Jobs at risk of missing dispatch.
