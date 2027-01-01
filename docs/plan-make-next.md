@@ -136,6 +136,9 @@ In the app the queue is a **timeline**: a lane per printer on a computer, a vert
 phone. Quiet hours are shaded and their start marked. Held starts, filament swaps and finished
 prints waiting on the plate are shown as their own blocks.
 
+With several printers, a phone opens on a list of them all: those needing the user first, each with
+a small timeline. Tapping one opens its full timeline. A computer keeps one lane per printer.
+
 ### Working hours
 
 1. Jobs at risk of missing dispatch.
@@ -149,7 +152,7 @@ orders with no dispatch date use a configurable default.
 
 ### Dispatch time
 
-A configurable time of day (for example the post collection), per weekday. Anything due that day
+One time of day (for example the post collection), the same each weekday, with Saturday optional. Anything due that day
 must be printed **and finished** before it. An overnight print never helps today's dispatch.
 
 ### Before quiet hours
