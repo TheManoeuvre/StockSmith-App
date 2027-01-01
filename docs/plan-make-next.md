@@ -137,7 +137,9 @@ phone. Quiet hours are shaded and their start marked. Held starts, filament swap
 prints waiting on the plate are shown as their own blocks.
 
 With several printers, a phone opens on a list of them all: those needing the user first, each with
-a small timeline. Tapping one opens its full timeline. A computer keeps one lane per printer.
+a small timeline. Tapping one opens its full timeline. A computer keeps one lane per printer, in a
+fixed order, with a **Needs you** strip above (each item with its action) and a marker on those
+lanes.
 
 ### Working hours
 
