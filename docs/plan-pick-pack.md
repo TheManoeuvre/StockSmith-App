@@ -22,7 +22,7 @@ The pick list can be printed or worked through on a phone (§4.6).
 | Does the pick list include packaging (boxes, mailers)? | **Yes** (2026-11-26) | Kitting materials are summed across the selected orders and placed by location like products. |
 | Items stored in several places? | **Show the primary place and its quantity; add a secondary place only when the primary can't cover the total** (2026-11-26) | A new placement-aware allocation step (§4.2), not just "primary location". |
 | ~~Do boxes get one sticker each?~~ (stickers dropped 2027-01-01) | **Yes — "box 1 of N"** (2026-11-26) | N comes from the confirmed boxes (§5). |
-| Multi-box orders | **Must be confirmed before they can be picked, packed or stickered** (2026-11-26) | Builds on the existing box check (§5). |
+| Multi-box orders | **Must be confirmed before they can be picked or packed** (2026-11-26) | Builds on the existing box check (§5). |
 | ~~Sticker printer~~ (dropped) | **The existing label printer** (2026-11-26) | Reuses `BarcodeLabel` / Settings › Labels sizes. |
 | Buyer name on printouts | **Ideally every storefront, pending terms. Not in the first build** (2026-11-26) | §7 holds the design and the gate. |
 | Paper or phone? | **Both: a print option and a mobile view** (2026-12-27) | One server calculation feeds both (§4.6). Depends on phone access (§2.1). |
