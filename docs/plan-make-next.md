@@ -99,10 +99,14 @@ Both print cleanly and work on a phone.
 
 ## 5. Print files
 
-A file is attached to a product **size** (or whatever attribute changes the model), not to every
-colour variation. The variation's materials decide the colours, so "Large / Blue" and "Large /
-Black" share one file. `ProductAsset` attaches to one variation or the whole product today, so this
-needs a link by attribute value.
+Stock stays per variation, but files follow only what changes the model. For each product the user
+marks which attributes **change the model** (style, size) and which are **colour only**. A file is
+attached once per combination of the model-changing values. A speaker stand with 4 styles and 5
+colours has 20 variations and needs 4 files.
+
+The variation's materials decide the colours. `ProductAsset` attaches to one variation or the whole
+product today, so this needs a link by attribute values. One variation can still have its own file
+where it is an exception.
 
 A product's print is a list of plates. Each plate records:
 
@@ -201,7 +205,6 @@ so StockSmith owns those.
 
 ## 10. Still open
 
-- Does anything besides size change the model, and so need its own file?
 - Must a sheet of the plan name a physical spool, or only material and colour?
 - How long a job may sit finished on a plate before it should not be scheduled that way.
 - How Bambuddy tells StockSmith a result: notification webhook, polling, or both.
